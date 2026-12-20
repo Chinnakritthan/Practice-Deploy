@@ -91,7 +91,7 @@
   // --- OVERVIEW PAGE ---
   function renderOverview() {
     $('moduleHeading').textContent = 'ภาพรวม & กลยุทธ์การสอบปฏิบัติ INT134';
-    $('moduleSubtitle').textContent = 'Ubuntu 24.04 (Noble) · Closed Book · เข้าใจวิธีคิดเพื่อทำโจทย์ใหม่ได้เองโดยไม่ต้องท่องจำ';
+    $('moduleSubtitle').textContent = 'Ubuntu 24.04 (Noble) · Closed Book · ไม่อนุญาตให้ใช้ Docker · Setup + A–E Full-Stack';
 
     $('contentArea').innerHTML = `
       <div class="intro-banner">

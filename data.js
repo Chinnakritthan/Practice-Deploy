@@ -7,8 +7,306 @@ const STUDY_MODULES = [
     navTitle: '🏠 ภาพรวม & กลยุทธ์ห้องสอบ',
     navDesc: 'กฎทอง Closed Book · วิธีใช้ man · ตารางแก้ปัญหา',
     heading: 'ภาพรวม & กลยุทธ์การสอบปฏิบัติ INT134',
-    subtitle: 'Ubuntu 24.04 (Noble) · Closed Book · เข้าใจหลักคิดเพื่อทำโจทย์ใหม่ได้เองโดยไม่ต้องท่องจำ',
+    subtitle: 'Ubuntu 24.04 (Noble) · Closed Book · ไม่อนุญาตให้ใช้ Docker · เข้าใจหลักคิดเพื่อทำโจทย์ใหม่ได้เอง',
     type: 'overview',
+  },
+  {
+    id: 'exam-blueprint',
+    navTitle: '🏆 แผนผังข้อสอบจริง (Setup + A–E)',
+    navDesc: 'Unpack → Nginx → MySQL → Node24 API → Service → Proxy+UFW',
+    heading: 'แผนผังข้อสอบจริง (Full-Stack ไม่ใช้ Docker): Setup + A–E',
+    subtitle: 'เชื่อมครบทุกส่วนตั้งแต่ Setup (Unpack) → A (Web) → B (DB) → C (API) → D (Service) → E (Firewall & Integrated)',
+    intro: 'นี่คือลำดับการทำงานของข้อสอบจริงแบบไม่ใช้ Docker ตามหัวข้อที่อาจารย์แจ้ง: Setup (App Unpacked) → A (Web server and page) → B (DB server) → C (API) → D (Service) → E (Firewall and integrated) ให้ยึดลำดับนี้และเช็กผลทีละพาร์ตก่อนข้ามไปพาร์ตถัดไปเสมอ!',
+    setupCmd: `# ข้อสำคัญในห้องสอบจริง:
+# 1) ห้ามใช้ Docker — ติดตั้งทุกอย่างลงบน Ubuntu 24.04 โดยตรง
+# 2) อ่านชื่อจริงทุกตัวจากใบข้อสอบก่อนพิมพ์: ชื่อโฟลเดอร์ /srv/<app>, ชื่อ DB/User, พอร์ต API, ชื่อ .service, ชื่อโดเมน
+# 3) เช็กชื่อ user ในเครื่องด้วย whoami (ปกติคือ sysadmin — ห้ามใช้ "$USER" ถ้ามันว่าง!)`,
+    steps: [
+      {
+        id: 'ex-setup',
+        section: 'Setup — App Unpacked',
+        num: 'Setup',
+        title: 'สร้าง /srv/<app> (2775), แตกไฟล์แบบไม่ใช้ sudo (--strip-components=1), เติม g+w',
+        promptEn: 'Setup - App Unpacked: Unpack the application archive into `/srv/<app>` (one directory level, not two), owned by you, group `sysadmin`, group-writable wherever owner can write.',
+        promptTh: 'แปล: แตกไฟล์แอปลง /srv/<app> แค่ 1 ชั้น (ไม่ซ้อนโฟลเดอร์), เจ้าของเป็น sysadmin:sysadmin, มี setgid (2775) และทุกไฟล์ที่เจ้าของเขียนได้ กลุ่มต้องเขียนได้ด้วย',
+        why: 'ต้องทำ 3 จังหวะนี้ตามลำดับเสมอ: (1) สร้างโฟลเดอร์แม่ก่อนด้วย <code>install -d</code> พร้อม <code>2775</code> เพื่อไม่ให้เป็นของ root, (2) ส่องไฟล์ใน tar ก่อนด้วย <code>tar -tzf</code> แล้วแตกโดย<strong>ไม่ใช้ sudo</strong> พร้อม <code>--strip-components=1</code>, (3) เติมสิทธิ์เขียนให้กลุ่มด้วย <code>find -perm -u+w</code> เพราะ tar คืนสิทธิ์เดิมจาก archive ซึ่งมักเป็น 644/755',
+        manTip: 'เช็กก่อนแตกทุกครั้ง: <code>tar -tzf /path/to/app.tar.gz | head -n 5</code> เพื่อดูว่าข้างในมีโฟลเดอร์ครอบ 1 ชั้นไหม และดูโครงสร้างว่ามี <code>frontend/</code>, <code>backend/</code>, <code>db/</code> อะไรบ้าง',
+        cmd: `sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/<app>
+tar -xzf /path/to/<app>.tar.gz -C /srv/<app> --strip-components=1
+find /srv/<app> -perm -u+w -exec chmod g+w {} +`,
+        flags: [
+          ['-o sysadmin -g sysadmin -m 2775', 'ระบุชื่อ sysadmin ตรงๆ (เลี่ยง "$USER" ที่อาจว่างในคอนเทนเนอร์ซ้อม)'],
+          ['--strip-components=1', 'ตัดโฟลเดอร์ชั้นบนสุดออก ไม่ให้ซ้อนเป็น /srv/<app>/<app>/'],
+          ['find ... -perm -u+w -exec chmod g+w {} +', 'ให้ group เขียนได้ทุกจุดที่ owner เขียนได้'],
+        ],
+        verifyCmd: `ls -la /srv/<app>
+find /srv/<app> -not -user sysadmin   # ต้องว่างเปล่า!`,
+        verifyGood: `เห็น frontend/, backend/ (หรือ index.html) อยู่ชั้นแรกทันที ทุกไฟล์เป็น sysadmin:sysadmin และมีสิทธิ์ group-write (rw-/rws)`,
+        verifyBad: `เห็นโฟลเดอร์ชื่อแอปซ้อนข้างในอีกชั้น (ลืม --strip-components=1) หรือมีไฟล์ของ root (เผลอใช้ sudo tar)`,
+        pitfalls: [
+          'เผลอใช้ <code>sudo tar</code> ทำให้ไฟล์เป็นของ root ทั้งหมดแล้วรัน <code>npm ci</code> หรือแก้ไฟล์ทีหลังติด Permission denied',
+          'ลืม <code>find ... -exec chmod g+w {} +</code> ทำให้ตกเช็ก group-writable',
+        ],
+      },
+      {
+        id: 'ex-a',
+        section: 'A — Web server and page',
+        num: 'Part A',
+        title: 'ลง Nginx ล่าสุดจาก nginx.org → Publish Frontend ลง /var/www/<app> → เขียน Server Block',
+        promptEn: 'A - Web server and page: Install latest nginx from nginx.org, enable and start it, publish a non-group-writable copy to `/var/www/<app>`, configure `config.js` with your 11-digit student ID, disable default.conf (rename, do not delete), serve via `/etc/nginx/conf.d/<app>.conf` with `default_server` and dedicated logs.',
+        promptTh: 'แปล: ติดตั้ง nginx ล่าสุดจาก nginx.org, เปิดทั้งตอนบูตและตอนนี้, copy หน้าเว็บไป /var/www/<app> แล้วถอดสิทธิ์ group-write (g-w), ทำ config.js ใส่รหัส 11 หลัก, rename default.conf ทิ้งไว้, และสร้าง server block พร้อม default_server + แยก log',
+        why: 'ตัว nginx จาก <strong>nginx.org</strong> ใช้โครงสร้าง <code>/etc/nginx/conf.d/*.conf</code> และ worker รันเป็น user <code>nginx</code> (ไม่ auto-start หลังติดตั้ง ต้อง <code>enable --now</code> เอง) ส่วนไฟล์เว็บใน <code>/var/www/&lt;app&gt;</code> ต้อง copy มาจาก <code>/srv/&lt;app&gt;/frontend/.</code> (หรือ <code>/srv/&lt;app&gt;/.</code> ดูจากโครงสร้างไฟล์จริง!) แล้ว <code>chmod -R g-w</code> เพื่อความปลอดภัย',
+        manTip: 'เช็กก่อนเสมอว่าไฟล์หน้าเว็บ (<code>index.html</code>) อยู่ใน <code>/srv/&lt;app&gt;/</code> หรือ <code>/srv/&lt;app&gt;/frontend/</code> แล้วค่อย copy ให้ถูกต้นทาง!',
+        cmd: `# 1. เพิ่ม key + repo ของ nginx.org แล้วติดตั้ง
+curl -fsSL https://nginx.org/keys/nginx_signing.key \\
+  | sudo gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/ubuntu $(lsb_release -cs) nginx" \\
+  | sudo tee /etc/apt/sources.list.d/nginx.list
+sudo apt update && sudo apt install -y nginx
+sudo systemctl enable --now nginx
+
+# 2. Publish frontend (เช็กก่อนว่าต้นทางคือ /srv/<app>/frontend/. หรือ /srv/<app>/.)
+sudo mkdir -p /var/www/<app>
+sudo cp -r /srv/<app>/frontend/. /var/www/<app>/
+sudo chmod -R g-w /var/www/<app>
+sudo cp /var/www/<app>/config.js.example /var/www/<app>/config.js
+sudo nano /var/www/<app>/config.js   # ใส่รหัสนักศึกษา 11 หลัก (+ เช็ก API URL)
+sudo chmod 644 /var/www/<app>/config.js
+
+# 3. ปิด default.conf ด้วยการ rename และสร้าง <app>.conf
+sudo mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled
+sudo nano /etc/nginx/conf.d/<app>.conf
+# server {
+#     listen 80 default_server;
+#     server_name <domain>;
+#     root /var/www/<app>;
+#     index index.html;
+#     access_log /var/log/nginx/<app>.access.log;
+#     error_log  /var/log/nginx/<app>.error.log;
+# }
+sudo nginx -t && sudo systemctl reload nginx`,
+        flags: [
+          ['nginx-archive-keyring.gpg + nginx.list', 'ทำให้ apt ดึง nginx ล่าสุด (1.30.x) จาก nginx.org แทนตัว Ubuntu (1.24.0)'],
+          ['cp -r .../frontend/. /var/www/<app>/', 'ใส่ /. เพื่อไม่ให้เกิดโฟลเดอร์ซ้อน'],
+          ['chmod -R g-w /var/www/<app>', 'ห้าม group เขียนในโฟลเดอร์เสิร์ฟเว็บ'],
+          ['listen 80 default_server;', 'ให้ block นี้เป็นค่าเริ่มต้นโดยไม่อิงลำดับชื่อไฟล์'],
+        ],
+        verifyCmd: `nginx -v
+ps -o user,pid,cmd -C nginx
+ls -la /var/www/<app>
+curl -I http://localhost/`,
+        verifyGood: `nginx/1.30.x, worker user = nginx, เห็น index.html ชั้นแรกใน /var/www/<app>, curl ได้ HTTP/1.1 200 OK`,
+        verifyBad: `ได้ 403/404 (index.html ไม่อยู่ชั้นแรก) หรือได้ "Welcome to nginx!" (ลืม rename default.conf หรือลืม reload)`,
+        pitfalls: [
+          'ลืมรัน <code>sudo apt update</code> หลังเพิ่ม <code>nginx.list</code> ทำให้ลงตัว Ubuntu 1.24.0 แทน',
+          'ลืม <code>sudo systemctl reload nginx</code> หลังเขียน <code>.conf</code>',
+        ],
+      },
+      {
+        id: 'ex-b',
+        section: 'B — DB server',
+        num: 'Part B',
+        title: 'ติดตั้ง MySQL 8 → เช็ก bind 127.0.0.1:3306 → สร้าง DB (utf8mb4) + User (RANDOM PASSWORD) + GRANT',
+        promptEn: 'B - DB server: MySQL 8 installed, enabled, active, listening on localhost only. Create database with `utf8mb4`, create dedicated `@localhost` user with `RANDOM PASSWORD`, grant privileges only on that database.',
+        promptTh: 'แปล: ลง MySQL 8, เช็กว่า enabled + active + ฟังเฉพาะ 127.0.0.1:3306 (ไม่เปิดออกเน็ต), สร้าง DB utf8mb4, สร้าง user @localhost ด้วย RANDOM PASSWORD (จดไว้ทันที!), และให้สิทธิ์เฉพาะ DB นั้นเท่านั้น',
+        why: 'ฐานข้อมูลต้องไม่เปิดออกสู่เครือข่าย (<code>127.0.0.1:3306</code> เท่านั้น ไม่ต้องเปิดพอร์ต 3306 ใน UFW!) และแอปต้องไม่เชื่อมด้วย <code>root</code> — ต้องสร้าง user ที่มีสิทธิ์เฉพาะ <code>&lt;db&gt;.*</code> เท่านั้น และใช้ <code>RANDOM PASSWORD</code> (20 ตัวอักษรที่โชว์ครั้งเดียว)',
+        manTip: 'ถ้าลืมว่าโหลดไฟล์ SQL ยังไง (กรณีแอปมี <code>db/schema.sql</code>): ใช้ <code>mysql -u &lt;user&gt; -p &lt;db&gt; -e "source /srv/&lt;app&gt;/db/schema.sql"</code>',
+        cmd: `sudo apt update && sudo apt install -y mysql-server
+systemctl is-enabled mysql && systemctl is-active mysql
+ss -tln | grep 3306   # ต้องเป็น 127.0.0.1:3306 เท่านั้น!
+
+# สร้าง DB + User (⚠️ จด generated password ทันที มันโชว์แค่ครั้งเดียว!)
+sudo mysql -e "CREATE DATABASE <db> CHARACTER SET utf8mb4;"
+sudo mysql -e "CREATE USER '<user>'@'localhost' IDENTIFIED BY RANDOM PASSWORD;"
+sudo mysql -e "GRANT ALL PRIVILEGES ON <db>.* TO '<user>'@'localhost';"`,
+        flags: [
+          ['CHARACTER SET utf8mb4', 'รองรับทุกตัวอักษรรวมภาษาไทยและ emoji'],
+          ['IDENTIFIED BY RANDOM PASSWORD', 'ให้ MySQL สุ่มรหัสยาว 20 ตัวที่ปลอดภัย (โชว์ครั้งเดียว!)'],
+          ['ON <db>.*', 'ให้สิทธิ์เฉพาะฐานข้อมูลของแอปเท่านั้น ห้ามให้ *.*'],
+        ],
+        verifyCmd: `sudo mysql -e "SELECT VERSION();"
+sudo mysql -e "SHOW GRANTS FOR '<user>'@'localhost';"
+mysql -u <user> -p -e "SHOW DATABASES;"`,
+        verifyGood: `VERSION() = 8.0.x, ss -tln แสดง 127.0.0.1:3306, และเมื่อล็อกอินด้วย <user> จะเห็นแค่ information_schema, performance_schema, <db> (ไม่เห็น mysql!)`,
+        verifyBad: `Access denied (จดรหัสผิด) หรือเห็น database 'mysql' (เผลอ GRANT ON *.*)`,
+        pitfalls: [
+          'ลืมจดรหัสผ่านที่ MySQL สุ่มให้ตอนรัน <code>CREATE USER</code> (ถ้าพลาดให้รัน <code>sudo mysql -e "ALTER USER \'&lt;user&gt;\'@\'localhost\' IDENTIFIED BY RANDOM PASSWORD;"</code> เพื่อสุ่มใหม่)',
+          'เผลอเปิดพอร์ต 3306 ใน UFW (ห้ามเปิด!)',
+        ],
+      },
+      {
+        id: 'ex-c',
+        section: 'C — API (Node.js v24+ & Prisma)',
+        num: 'Part C',
+        title: 'ลง Node.js v24+ → npm ci → สร้าง .env (chmod 600 + URL-encode รหัส DB!) → Prisma Migrate & Generate',
+        promptEn: 'C - API: Install Node.js v24 (or newer), install exact recorded dependencies (`npm ci`), create `.env` (mode 600) with encoded `DATABASE_URL`, apply schema/migration and generate Prisma client.',
+        promptTh: 'แปล: ลง Node.js v24+ จาก NodeSource, ลง dependency ด้วย npm ci, สร้าง .env สิทธิ์ 600 (อย่าลืม URL-encode รหัสผ่าน DB!), รัน migration ลง DB และสร้าง Prisma Client',
+        why: '<strong>3 กับดักที่สำคัญที่สุดของ Part C (อ่านให้แม่น!):</strong><br>1. <strong>Percent-encode รหัสผ่านใน <code>DATABASE_URL</code>:</strong> รหัสที่ MySQL สุ่มมามักมีอักขระ <code>/</code>, <code>%</code>, <code>@</code>, <code>:</code> ซึ่งพังโครงสร้าง URL! ต้องแปลงด้วย <code>python3 urllib.parse.quote(pw, safe="")</code> <strong>1 ครั้งเท่านั้น</strong> ก่อนเอาไปวางใน <code>DATABASE_URL</code><br>2. <strong>ห้ามใช้ <code>npx prisma migrate dev</code>!</strong> เพราะ <code>migrate dev</code> พยายามสร้าง shadow database ใหม่ ซึ่ง user สิทธิ์จำกัดของเราสร้างไม่ได้ (จะพังด้วย error <code>P3014</code>) — ถ้าแอปมีโฟลเดอร์ <code>prisma/migrations/</code> ให้ใช้ <strong><code>npx prisma migrate deploy</code></strong> แทน! (หรือถ้าสร้างตารางจาก <code>db/schema.sql</code> แล้วให้เช็กด้วย <code>npx prisma migrate diff</code>)<br>3. <strong>ต้องรัน <code>npx prisma generate</code> เสมอ</strong> เพื่อสร้างโค้ด <code>@prisma/client</code> ลงใน <code>node_modules</code>',
+        manTip: 'เช็กโครงสร้างไฟล์ใน <code>/srv/&lt;app&gt;/backend</code> ก่อน: ดู <code>ls -la</code>, <code>cat package.json</code> (ดูชื่อไฟล์เริ่มต้นเช่น <code>server.js</code> หรือ <code>src/index.js</code>) และดู <code>cat .env.example</code> ว่าต้องกรอกตัวแปรอะไรบ้าง',
+        cmd: `# 1. ลง Node.js v24 จาก NodeSource
+curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \\
+  | sudo gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
+echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \\
+  | sudo tee /etc/apt/sources.list.d/nodesource.list
+sudo apt update && sudo apt install -y nodejs
+
+# 2. ลง dependencies ด้วย npm ci (ห้าม npm install!)
+cd /srv/<app>/backend
+npm ci
+
+# 3. สร้าง .env และตั้ง chmod 600 ทันทีก่อนใส่รหัส!
+cp .env.example .env
+chmod 600 .env
+
+# 4. URL-encode รหัสผ่าน MySQL (ทำครั้งเดียวเท่านั้น! ใส่ใน '...' )
+python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' 'RAW_MYSQL_PASSWORD'
+
+# 5. แก้ .env ใส่ DATABASE_URL="mysql://<user>:<ENCODED_PW>@127.0.0.1:3306/<db>", PORT, HOST, STUDENT_ID
+nano .env
+
+# 6. รัน migration ลง DB และสร้าง Prisma client (2 คำสั่ง!)
+npx prisma migrate deploy
+npx prisma generate`,
+        flags: [
+          ['npm ci', 'ติดตั้งตาม package-lock.json เป๊ะๆ และไม่แก้ไฟล์ lockfile'],
+          ['chmod 600 .env', 'ล็อกให้อ่านเขียนได้เฉพาะ owner (sysadmin) คนเดียว'],
+          ['urllib.parse.quote(..., safe="")', 'แปลง /, %, @, : ในรหัสผ่านให้ปลอดภัยสำหรับ URL (ห้าม encode ซ้ำ 2 รอบ!)'],
+          ['npx prisma migrate deploy', 'รัน migration ที่มีมากับแอปลง DB จริง โดยไม่ต้องสร้าง shadow DB'],
+          ['npx prisma generate', 'สร้าง Prisma Client ใน node_modules ให้ Node import ได้'],
+        ],
+        verifyCmd: `node -v
+ls -l /srv/<app>/backend/.env
+mysql -u <user> -p <db> -e "SHOW TABLES;"`,
+        verifyGood: `v24.x.x
+-rw------- 1 sysadmin sysadmin ... .env  (สิทธิ์ 600!)
+SHOW TABLES เห็นตารางของแอป + _prisma_migrations`,
+        verifyBad: `Error P1012/P1013 (ลืม URL-encode รหัสผ่านใน DATABASE_URL!)
+Error P3014 (เผลอรัน prisma migrate dev แทน migrate deploy!)
+Cannot find module '@prisma/client' (ลืมรัน npx prisma generate!)`,
+        pitfalls: [
+          'ลืม URL-encode รหัสผ่าน (หรือเผลอ encode ซ้ำ 2 รอบจน <code>%40</code> กลายเป็น <code>%2540</code> → Access denied)',
+          'ใส่ <code>${VAR}</code> ใน <code>.env</code> — ห้ามทำ! เพราะ systemd <code>EnvironmentFile=</code> ไม่ขยาย <code>${...}</code> ให้ ต้องใส่ค่าจริงตรงๆ',
+          'ลืม <code>chmod 600 .env</code>',
+        ],
+      },
+      {
+        id: 'ex-d',
+        section: 'D — Service (Systemd Unit for API)',
+        num: 'Part D',
+        title: 'สร้าง Systemd Service ให้ API รันในนาม sysadmin, อ่าน .env, รีสตาร์ทอัตโนมัติ, enable --now',
+        promptEn: 'D - Service: Create `/etc/systemd/system/<app>-api.service` running as `sysadmin` (not root), with `WorkingDirectory`, `EnvironmentFile`, absolute `ExecStart`, `Restart=always`, `WantedBy=multi-user.target`. Enable and start it.',
+        promptTh: 'แปล: เขียนไฟล์ systemd unit ให้ Node.js backend ทำงานเป็น service จริง รันในนาม sysadmin, โหลดค่าจาก .env, ตายแล้วเริ่มใหม่เอง, เปิดให้รันทั้งตอนบูตและตอนนี้ แล้วเช็ก log กับ API endpoint',
+        why: 'จุดต่างสำคัญจาก Mock 2 คือมี 3 directive เพิ่มเข้ามาสำหรับแอปจริง:<br>1. <code>After=network-online.target mysql.service</code> → จัดลำดับให้เริ่มหลัง network และ MySQL<br>2. <code>WorkingDirectory=/srv/&lt;app&gt;/backend</code> → กำหนดโฟลเดอร์ทำงานให้ Node<br>3. <code>EnvironmentFile=/srv/&lt;app&gt;/backend/.env</code> → โหลดตัวแปร <code>DATABASE_URL</code>, <code>PORT</code>, <code>HOST</code>, <code>STUDENT_ID</code> ส่งเข้าแอปตอน start (ถ้าแก้ <code>.env</code> ทีหลังต้อง <code>sudo systemctl restart &lt;app&gt;-api</code> ทุกครั้ง!)',
+        manTip: 'เช็ก path ของ node ด้วย <code>which node</code> (ปกติคือ <code>/usr/bin/node</code>) และเช็กชื่อไฟล์ entry point จาก <code>cat /srv/&lt;app&gt;/backend/package.json</code>',
+        cmd: `sudo nano /etc/systemd/system/<app>-api.service
+# เนื้อหา (เปลี่ยน <app> และชื่อไฟล์ server.js ให้ตรงกับของจริง!):
+[Unit]
+Description=<app> Backend API
+After=network-online.target mysql.service
+
+[Service]
+User=sysadmin
+WorkingDirectory=/srv/<app>/backend
+EnvironmentFile=/srv/<app>/backend/.env
+ExecStart=/usr/bin/node /srv/<app>/backend/server.js
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
+
+# โหลดเข้า systemd และเปิดใช้งานทั้งตอนบูตและตอนนี้
+sudo systemctl daemon-reload
+sudo systemctl enable --now <app>-api`,
+        flags: [
+          ['User=sysadmin', 'ห้ามรัน web/API service เป็น root เด็ดขาด'],
+          ['EnvironmentFile=.../.env', 'ระบุ path เต็มถึงไฟล์ .env (ไม่ใช่แค่โฟลเดอร์)'],
+          ['ExecStart=/usr/bin/node ...', 'ต้องระบุ absolute path ของ node (เช็กจาก which node)'],
+          ['Restart=always + RestartSec=5', 'ถ้าแอปตายให้รอ 5 วินาทีแล้วปลุกขึ้นมาใหม่'],
+        ],
+        verifyCmd: `systemctl is-enabled <app>-api && systemctl is-active <app>-api
+journalctl -u <app>-api -n 15 --no-pager
+ss -tln | grep <PORT>
+curl -s http://127.0.0.1:<PORT>/api/health`,
+        verifyGood: `enabled / active
+journalctl โชว์ว่า listening บนพอร์ตที่ถูกต้อง (ไม่มี error)
+curl /api/health ตอบ JSON {"ok":true,"student":"<รหัส 11 หลัก>",...}`,
+        verifyBad: `Active: activating (auto-restart) → ดูสาเหตุจริงใน journalctl -u <app>-api -n 30 (มักเป็น path ใน ExecStart ผิด, ลืม prisma generate, หรือ DATABASE_URL ผิด)`,
+        pitfalls: [
+          'แก้ <code>.env</code> แล้วลืม <code>sudo systemctl restart &lt;app&gt;-api</code>',
+          'แก้ไฟล์ <code>.service</code> แล้วลืม <code>sudo systemctl daemon-reload</code>',
+        ],
+      },
+      {
+        id: 'ex-e',
+        section: 'E — Firewall and integrated (Nginx Reverse Proxy + UFW Lockdown)',
+        num: 'Part E',
+        title: 'ทำ Reverse Proxy ใน Nginx (/api/ → Backend) + ล็อก Backend ไว้ที่ 127.0.0.1 + ปิดพอร์ตเกินใน UFW',
+        promptEn: 'E - Firewall and integrated: Proxy `/api/` through Nginx on port 80 to the backend on `127.0.0.1:<PORT>`. Bind the backend to `127.0.0.1` only. Ensure UFW is active allowing only SSH (22) and HTTP (80) — close the backend port and never expose MySQL (3306).',
+        promptTh: 'แปล: เชื่อมระบบทั้งหมดผ่าน Nginx พอร์ต 80 ช่องทางเดียว (Reverse Proxy ส่งคำขอ /api/ ไปยัง Node.js backend ที่ 127.0.0.1:<PORT>), เปลี่ยน HOST ใน .env เป็น 127.0.0.1 เพื่อไม่ให้คนนอกยิงตรงเข้าพอร์ต API, และตั้ง UFW เปิดแค่ 22 กับ 80 เท่านั้น!',
+        why: '<strong>หัวใจของการ Integrate (Lab 5) มี 3 เรื่องที่ต้องเข้าใจเป๊ะๆ:</strong><br>1. <strong>กฎเครื่องหมาย <code>/</code> ท้าย <code>proxy_pass</code> (พลาดกันบ่อยมาก!):</strong><br>&nbsp;&nbsp;• <code>location /api/ { proxy_pass http://127.0.0.1:3400; }</code> (<strong>ไม่มี <code>/</code> ท้าย URL</strong>) → Nginx ส่ง path <code>/api/health</code> ต่อไปให้ Backend <strong>เต็มๆ</strong> (เหมาะเมื่อ Express/Fastify ลงทะเบียน route เป็น <code>/api/health</code>)<br>&nbsp;&nbsp;• <code>location /api/ { proxy_pass http://127.0.0.1:3400/; }</code> (<strong>มี <code>/</code> ท้าย URL</strong>) → Nginx จะ <strong>ตัด <code>/api/</code> ออก</strong> แล้วส่งแค่ <code>/health</code> ไปให้ Backend! (เช็กจาก <code>curl http://127.0.0.1:&lt;PORT&gt;/api/health</code> ก่อนเสมอว่า Backend รอรับ <code>/api/...</code> หรือ <code>/...</code>!)<br>2. <strong>ซ่อน Backend หลัง Nginx:</strong> แก้ <code>HOST=127.0.0.1</code> ใน <code>.env</code> + <code>restart</code> service และ<strong>ปิดพอร์ต API ใน UFW</strong> (ถ้าเคยเปิดไว้ให้ <code>sudo ufw delete allow &lt;PORT&gt;/tcp</code>)<br>3. <strong>Frontend คุยกับ Backend ผ่าน Origin เดียวกัน:</strong> เช็ก <code>/var/www/&lt;app&gt;/config.js</code> ให้ <code>apiBase</code> เป็น <code>/api</code> (หรือค่าที่โจทย์กำหนด) เพื่อไม่ให้ติด CORS และเข้าได้ผ่านพอร์ต 80 ช่องเดียว!',
+        manTip: 'ทดสอบเส้นทาง Reverse Proxy ง่ายๆ ด้วย <code>curl -i http://localhost/api/health</code> — ถ้าได้ 200 OK แปลว่า Nginx ส่งต่อไป Backend ถูก path แล้ว! ถ้าได้ 404 ให้เช็กเรื่อง <code>/</code> ท้าย <code>proxy_pass</code> ทันที!',
+        cmd: `# 1. เพิ่ม location /api/ ใน /etc/nginx/conf.d/<app>.conf
+sudo nano /etc/nginx/conf.d/<app>.conf
+# เพิ่มเข้าไปใน server { ... }:
+    location /api/ {
+        proxy_pass http://127.0.0.1:<PORT>;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+sudo nginx -t && sudo systemctl reload nginx
+
+# 2. ล็อก Backend ให้อยู่แค่ 127.0.0.1 (ไม่รับตรงจากภายนอก)
+nano /srv/<app>/backend/.env    # แก้ HOST=127.0.0.1
+sudo systemctl restart <app>-api
+
+# 3. เช็ก config.js ของ frontend ให้ชี้ API ไปที่ /api (ถ้ามีตั้งค่า apiBase)
+cat /var/www/<app>/config.js
+
+# 4. ตั้งค่า UFW: เปิดเฉพาะ 22/tcp และ 80/tcp (ลบพอร์ต API ออกถ้าเคยเปิดไว้!)
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw enable
+sudo ufw status verbose`,
+        flags: [
+          ['proxy_pass http://127.0.0.1:<PORT>;', 'ส่งต่อคำขอ /api/... ไปยัง Node.js ที่รันบนเครื่องเดียวกัน (ไม่มี / ท้าย = คง /api/ ไว้)'],
+          ['proxy_set_header Host / X-Real-IP / X-Forwarded-For', 'ส่งข้อมูล IP และ Host จริงของลูกค้าต่อให้ Backend'],
+          ['HOST=127.0.0.1', 'ป้องกันการยิงตรงเข้าพอร์ต Node.js โดยข้าม Nginx'],
+          ['ufw allow 22/tcp + 80/tcp', 'เปิดเฉพาะ SSH และ Nginx เท่านั้น (ไม่เปิด 3306 และไม่เปิดพอร์ต Backend!)'],
+        ],
+        verifyCmd: `# 1. เช็กพอร์ตที่ listen (80 = 0.0.0.0, API & MySQL = 127.0.0.1)
+ss -tln
+
+# 2. เช็ก Firewall (ต้องมีแค่ 22/tcp และ 80/tcp)
+sudo ufw status verbose
+
+# 3. เช็ก Integrated End-to-End ผ่าน Nginx พอร์ต 80 ช่องเดียว!
+curl -I http://localhost/
+curl -s http://localhost/api/health`,
+        verifyGood: `0.0.0.0:80 (nginx), 127.0.0.1:<PORT> (node), 127.0.0.1:3306 (mysql)
+UFW active: มีแค่ 22/tcp และ 80/tcp
+curl http://localhost/ → 200 OK (หน้าเว็บ)
+curl http://localhost/api/health → 200 OK JSON จาก Node.js + MySQL!`,
+        verifyBad: `502 Bad Gateway (Node.js service ตาย หรือใส่พอร์ตใน proxy_pass ผิด!)
+404 Not Found จาก /api/health (เช็กเครื่องหมาย / ท้าย proxy_pass!)
+0.0.0.0:<PORT> ยังเปิดอยู่ หรือ UFW ยังเปิดพอร์ต API/3306 ค้างไว้`,
+        pitfalls: [
+          '<strong>502 Bad Gateway</strong> = Nginx คุยกับ Backend ไม่ได้ → เช็ก <code>systemctl status &lt;app&gt;-api</code> และเช็กว่าพอร์ตใน <code>proxy_pass</code> ตรงกับ <code>PORT=</code> ใน <code>.env</code> ไหม',
+          '<strong>404 จาก `/api/...`</strong> = ใส่หรือลืมเครื่องหมาย <code>/</code> ท้าย <code>proxy_pass</code> ผิดแบบ → ทดสอบเทียบ <code>curl http://127.0.0.1:&lt;PORT&gt;/api/health</code> vs <code>curl http://localhost/api/health</code>',
+          'ลืมแก้ <code>HOST=127.0.0.1</code> หรือลืม <code>sudo ufw delete allow &lt;PORT&gt;/tcp</code> หลังทำ Reverse Proxy เสร็จ',
+        ],
+      },
+    ],
+    questions: [],
   },
   {
     id: 'mock1',
@@ -181,10 +479,10 @@ stty -ixon`,
 
   {
     id: 'mock2',
-    navTitle: '📙 Mock Lab 2',
-    navDesc: 'nohup · Signals (trap) · Custom Systemd Unit',
+    navTitle: '📙 Mock Lab 2 (อ่านเฉพาะ Systemd ก็ได้)',
+    navDesc: 'อ.แจ้งว่าข้ามได้ · แต่ส่วน Systemd Unit ใช้ใน Part D!',
     heading: 'Mock Lab 2 — Processes and a Service of Your Own',
-    subtitle: '13 Outcomes + คำถาม M1–M5 · เข้าใจการทำงานของ Process, Signal และ Systemd Service',
+    subtitle: 'หมายเหตุจาก อ.: อาจไม่ต้องทำ Mock 2 ก็ได้ — แต่อ่านข้อ 2.4 (Systemd Unit File) ไว้เพราะต้องใช้เขียน API Service ใน Part D!',
     intro: 'Mock 2 สอนวิวัฒนาการของการรันโปรแกรมเบื้องหลัง: จากการรันสคริปต์ด้วย nohup ที่รอดตอนปิด terminal → การเข้าใจ Signal (15 vs 9) → จนถึงการเขียน Systemd Unit File เพื่อให้ OS ดูแล รีสตาร์ทอัตโนมัติ และเก็บ log ผ่าน journald ให้ครบวงจร',
     setupCmd: `# บน VM ปกติ (นอก practice machine):
 mkdir -p ~/int134/lab02mock
