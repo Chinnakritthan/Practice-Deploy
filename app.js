@@ -189,7 +189,7 @@
           <tr>
             <td><code>Permission denied</code> ตอนแตกไฟล์ / แก้ไฟล์ใน <code>/srv/...</code></td>
             <td>สร้างโฟลเดอร์ด้วย <code>root</code> แล้วยังไม่เปลี่ยน owner หรือเผลอใช้ <code>sudo tar</code></td>
-            <td><code>ls -ld /srv/...</code> → สร้างด้วย <code>sudo install -d -o "$USER" -g sysadmin -m 2775</code> ก่อนเสมอ แล้วแตกไฟล์โดย<strong>ไม่ใช้ sudo</strong></td>
+            <td><code>ls -ld /srv/...</code> → สร้างด้วย <code>sudo install -d -o sysadmin -g sysadmin -m 2775</code> ก่อนเสมอ แล้วแตกไฟล์โดย<strong>ไม่ใช้ sudo</strong></td>
           </tr>
         </tbody>
       </table>

@@ -62,11 +62,11 @@ drwxr-x--- 2 depot depot 4096 ... /home/depot`,
         promptEn: '`/srv/depot` belongs to you, owner and group both. Your group is `sysadmin`. Anyone in that group can write in the directory. A file made in `/srv/depot` takes the group of the directory. It does not keep the group of the account that made it.',
         promptTh: 'แปล: /srv/depot ต้องมี owner และ group เป็น sysadmin ทั้งคู่, คนในกลุ่มเขียนได้, และไฟล์ใหม่ที่ถูกสร้างข้างในต้อง "สืบทอด group ของโฟลเดอร์" แทนที่จะใช้ group หลักของคนสร้าง',
         why: 'ปกติใน Linux เวลา user <code>depot</code> สร้างไฟล์ ไฟล์นั้นจะได้ owner=<code>depot</code> และ group=<code>depot</code> (กลุ่มหลักของคนสร้าง) ทำให้คนอื่นในทีม <code>sysadmin</code> แก้ไฟล์ไม่ได้ วิธีแก้ระดับระบบไฟล์คือเปิด <strong>setgid bit (เลข 2 หน้า permission)</strong> บนตัวโฟลเดอร์ → ทุกไฟล์/โฟลเดอร์ใหม่ข้างในจะสืบทอด group ของโฟลเดอร์แม่ (<code>sysadmin</code>) ทันที! และเราใช้ <code>install -d</code> เพื่อให้สร้าง+ตั้งเจ้าของ+ตั้งสิทธิ์เสร็จในจังหวะเดียว (ไม่มีช่องโหว่ช่วงที่โฟลเดอร์ยังเป็นของ root)',
-        manTip: 'ถ้าลืม <code>install -d</code> ในห้องสอบ ใช้ 3 คำสั่งแทนได้ผลเหมือนกันเป๊ะ: <code>sudo mkdir -p /srv/depot</code> → <code>sudo chown $USER:sysadmin /srv/depot</code> → <code>sudo chmod 2775 /srv/depot</code>',
-        cmd: `sudo install -d -o "$USER" -g sysadmin -m 2775 /srv/depot`,
+        manTip: 'ถ้าลืม <code>install -d</code> ในห้องสอบ ใช้ 3 คำสั่งแทนได้ผลเหมือนกันเป๊ะ: <code>sudo mkdir -p /srv/depot</code> → <code>sudo chown sysadmin:sysadmin /srv/depot</code> → <code>sudo chmod 2775 /srv/depot</code>',
+        cmd: `sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/depot`,
         flags: [
           ['-d', 'สร้างเป็น directory (เหมือน mkdir -p)'],
-          ['-o "$USER" -g sysadmin', 'ตั้ง owner เป็นเรา (sysadmin) และ group เป็น sysadmin'],
+          ['-o sysadmin -g sysadmin', 'ตั้ง owner และ group เป็น sysadmin ตรงๆ (ใน practice machine ตัวแปร $USER อาจว่างเปล่า จึงควรระบุชื่อ user ตรงๆ หรือใช้ $(whoami))'],
           ['-m 2775', '2 = setgid (สืบทอด group), 7 = owner rwx, 7 = group rwx (กลุ่มเขียนได้), 5 = others r-x'],
         ],
         verifyCmd: `ls -ld /srv/depot`,
@@ -203,7 +203,7 @@ int134 practice lab02mock`,
         promptTh: 'แปล: สร้าง /srv/ticker เป็นของเราก่อน จากนั้นเขียนสคริปต์ /srv/ticker/ticker.sh ที่รันได้ (executable) พิมพ์ 1 บรรทัดที่ค่าเปลี่ยนไปเรื่อยๆ (เช่น เวลาจาก date) แล้วรอสัก 2–3 วินาที วนไปเรื่อยๆ ไม่จบเอง',
         why: 'สคริปต์ที่จะรันได้โดยตรง (ทั้งผ่าน <code>nohup</code> และผ่าน <code>ExecStart=</code> ของ systemd) ต้องมี 2 อย่างเสมอ: (1) บรรทัดแรกเป็น <strong>shebang</strong> <code>#!/bin/bash</code> เพื่อให้เคอร์เนลรู้ว่าจะเอาโปรแกรมไหนมารันไฟล์นี้, (2) มีสิทธิ์ execute (<code>chmod +x</code>) ส่วนการใช้ <code>date</code> ในลูป <code>while true</code> ทำให้ทุกบรรทัดที่พิมพ์ออกมาต่างจากบรรทัดก่อนหน้าเสมอ',
         manTip: 'ทดสอบสคริปต์สั้นๆ ด้วยการรันตรงๆ แล้วกด <code>Ctrl+C</code> เพื่อเช็กว่ามันพิมพ์เวลาเปลี่ยนไปทุก 3 วินาทีจริง',
-        cmd: `sudo install -d -o "$USER" -g sysadmin -m 2775 /srv/ticker
+        cmd: `sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/ticker
 nano /srv/ticker/ticker.sh
 # ใส่เนื้อหา 2 บรรทัดนี้:
 #!/bin/bash
@@ -457,7 +457,7 @@ ss -tln | grep -E ':22|:80'`,
         why: 'จุดนี้คือ <strong>จุดที่คน FAIL เยอะที่สุดใน Mock 3</strong> มีหลักคิด 4 ข้อ:<br>1. <strong>สร้างโฟลเดอร์ก่อนแล้วแตกไฟล์โดยไม่ใช้ <code>sudo</code></strong> เพื่อให้ไฟล์ทั้งหมดเป็นของเรา ไม่ใช่ของ root<br>2. <strong><code>--strip-components=1</code></strong> เพราะข้างใน <code>.tar.gz</code> มักครอบด้วยโฟลเดอร์ <code>noticeboard/</code> 1 ชั้น ถ้าไม่ตัดออกจะได้ <code>/srv/board/noticeboard/index.html</code> (ซ้อน 2 ชั้น!)<br>3. <strong><code>find /srv/board -perm -u+w -exec chmod g+w {} +</code></strong> เพราะ <code>tar</code> คืนค่า permission เดิมจากไฟล์ archive (มักเป็น 644/755 ซึ่ง group เขียนไม่ได้!) คำสั่งนี้จะเปิด <code>g+w</code> เฉพาะไฟล์ที่ owner เขียนได้เท่านั้น<br>4. <strong>แยก <code>/srv/board</code> (พื้นที่ทำงานของทีม: group เขียนได้) ออกจาก <code>/var/www/board</code> (พื้นที่เสิร์ฟจริง: ถอดสิทธิ์เขียน group ด้วย <code>chmod -R g-w</code>)</strong> เพื่อความปลอดภัย',
         manTip: 'ถ้าลืม flag ของ tar: <code>tar --help | grep strip-components</code> และเช็กโครงสร้างข้างใน archive ก่อนแตกได้ด้วย <code>tar -tzf /home/public/labs/lab03mock/noticeboard.tar.gz | head</code>',
         cmd: `# 1. สร้าง /srv/board ด้วย owner/group เป็นเรา + setgid (2775)
-sudo install -d -o "$USER" -g sysadmin -m 2775 /srv/board
+sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/board
 
 # 2. แตกไฟล์โดยไม่ใช้ sudo และตัดชั้นบนสุดออก 1 ชั้น!
 tar -xzf /home/public/labs/lab03mock/noticeboard.tar.gz -C /srv/board --strip-components=1
@@ -593,7 +593,7 @@ int134 practice lab03mock`,
         why: 'จำภาพเปรียบเทียบ 2 โฟลเดอร์นี้ไว้ให้ขึ้นใจ:<br>• <strong><code>/srv/&lt;app&gt;</code> (Source / พื้นที่ทำงาน):</strong> โฟลเดอร์แม่เป็น <code>2775</code> (setgid + group-write) → แตกไฟล์แบบ <strong>ไม่ใช้ sudo</strong> พร้อม <code>--strip-components=1</code> → เติม <code>g+w</code> ด้วย <code>find -perm -u+w</code><br>• <strong><code>/var/www/&lt;app&gt;</code> (Published / พื้นที่เสิร์ฟเว็บ):</strong> เป็นสำเนาแยก (<code>cp -r /srv/&lt;app&gt;/. /var/www/&lt;app&gt;/</code>) → ถอดสิทธิ์เขียนของ group ด้วย <code>chmod -R g-w</code> เพื่อให้เว็บเซิร์ฟเวอร์อ่านได้อย่างเดียว',
         manTip: 'เช็กข้างในไฟล์ tar ก่อนแตกทุกครั้งด้วย <code>tar -tzf &lt;file.tar.gz&gt; | head -n 5</code> — ถ้าเห็นขึ้นต้นด้วยชื่อโฟลเดอร์ (เช่น <code>app/index.html</code>) แปลว่าต้องใส่ <code>--strip-components=1</code> แน่นอน!',
         cmd: `# ฝั่ง Source (/srv/<app>):
-sudo install -d -o "$USER" -g sysadmin -m 2775 /srv/myapp
+sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/myapp
 tar -xzf /path/to/archive.tar.gz -C /srv/myapp --strip-components=1
 find /srv/myapp -perm -u+w -exec chmod g+w {} +
 
@@ -607,7 +607,7 @@ sudo chmod -R g-w /var/www/myapp`,
           ['find <dir> -perm -u+w -exec chmod g+w {} +', 'ปลอดภัยกว่า chmod -R g+w เพราะไม่ไปเปิดเขียนให้ไฟล์ read-only (เช่น git objects)'],
         ],
         verifyCmd: `ls -la /srv/myapp
-find /srv/myapp -not -user "$USER"      # ต้องว่าง! (ไม่มีไฟล์ของ root ปน)
+find /srv/myapp -not -user sysadmin      # ต้องว่าง! (ไม่มีไฟล์ของ root ปน)
 find /var/www/myapp -perm /g+w          # ต้องว่าง! (ไม่มีไฟล์ที่ group เขียนได้)`,
         verifyGood: `คำสั่ง find ทั้ง 2 บรรทัดว่างเปล่า (ไม่มีไฟล์ผิดสิทธิ์) และ index.html / package.json อยู่ชั้นแรกเลย`,
         verifyBad: `มีไฟล์ของ root โผล่ใน /srv/myapp (เผลอใช้ sudo tar!)
