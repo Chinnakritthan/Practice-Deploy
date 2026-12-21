@@ -522,7 +522,7 @@ find /var/www/board -perm /g+w`,
 sudo nano /etc/nginx/conf.d/board.conf
 # server {
 #     listen 80 default_server;
-#     server_name board.int134.local;
+#     server_name board.int134.local practice lvmXXXXX lvmXXXXX.sit.kmutt.ac.th;
 #     root /var/www/board;
 #     index index.html;
 #     access_log /var/log/nginx/board.access.log;
