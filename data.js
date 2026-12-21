@@ -91,7 +91,7 @@ sudo systemctl enable --now nginx
 sudo mkdir -p /var/www/<app>
 sudo cp -r /srv/<app>/frontend/. /var/www/<app>/
 sudo chmod -R g-w /var/www/<app>
-sudo cp /var/www/<app>/config.js.example /var/www/<app>/config.js
+sudo cp /var/www/<app>/config.example.js /var/www/<app>/config.js
 sudo nano /var/www/<app>/config.js   # ใส่รหัส 11 หลัก
 sudo chmod 644 /var/www/<app>/config.js
 
@@ -491,10 +491,10 @@ tar -xzf /home/public/labs/lab03mock/noticeboard.tar.gz -C /srv/board --strip-co
 find /srv/board -perm -u+w -exec chmod g+w {} +
 
 sudo mkdir -p /var/www/board
-sudo cp -r /srv/board/. /var/www/board/
+sudo cp -r /srv/board/frontend/. /var/www/board/
 sudo chmod -R g-w /var/www/board
 
-sudo cp /var/www/board/config.js.example /var/www/board/config.js
+sudo cp /var/www/board/config.example.js /var/www/board/config.js
 sudo nano /var/www/board/config.js   # ใส่รหัส 11 หลัก
 sudo chmod 644 /var/www/board/config.js`,
         verifyCmd: `ls -la /srv/board
