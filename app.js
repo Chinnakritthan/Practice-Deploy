@@ -216,7 +216,7 @@
       </section>
 
       <section class="visual-panel">
-        <div class="visual-panel-title">3) ความหมายตัวเลข Permission <code>2775</code> และ <code>600</code></div>
+        <div class="visual-panel-title">3) ความหมายตัวเลข Permission <code>2775</code> และ <code>600</code> + ตารางสรุป <code>chmod</code> / <code>chown</code> หลังแตกไฟล์</div>
         <div class="anatomy-strip">
           <div class="anat-piece t-purple"><span class="anat-code">2</span><span class="anat-desc">setgid (ไฟล์ใหม่สืบทอดกลุ่ม · ขึ้นตัว s)</span></div>
           <div class="anat-piece t-green"><span class="anat-code">7 (rwx)</span><span class="anat-desc">Owner: อ่าน+เขียน+เข้าได้</span></div>
@@ -224,6 +224,19 @@
           <div class="anat-piece t-blue"><span class="anat-code">5 (r-x)</span><span class="anat-desc">Others: อ่านได้อย่างเดียว</span></div>
           <div class="anat-piece t-red"><span class="anat-code">600 (-rw-------)</span><span class="anat-desc">ใช้กับ .env (เจ้าของอ่านเขียนคนเดียว!)</span></div>
         </div>
+        <table class="data-table" style="margin-top:12px;">
+          <thead>
+            <tr><th>คำสั่ง chmod / chown</th><th>สิทธิ์ที่ได้</th><th>ใช้กับจุดไหน</th><th>เหตุผล (จำง่าย!)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>sudo chmod 2775 /srv/&lt;app&gt;</code></td><td><code>drwxrwsr-x</code></td><td>โฟลเดอร์หลัก <code>/srv/&lt;app&gt;</code></td><td>ให้ทีมเขียนได้ + ไฟล์ใหม่สืบทอดกลุ่ม (<code>s</code>)</td></tr>
+            <tr><td><code>find /srv/&lt;app&gt; -perm -u+w -exec chmod g+w {} +</code></td><td>เติม <code>w</code> ช่องกลุ่ม</td><td>ทุกไฟล์ใต้ <code>/srv/&lt;app&gt;</code> หลังแตก tar</td><td>เพราะ <code>tar</code> คืนสิทธิ์ 644/755 ซึ่งกลุ่มเขียนไม่ได้</td></tr>
+            <tr><td><code>sudo chmod -R g-w /var/www/&lt;app&gt;</code></td><td>เอา <code>w</code> ช่องกลุ่มออก</td><td>โฟลเดอร์เสิร์ฟเว็บ <code>/var/www/&lt;app&gt;</code></td><td>เว็บที่ publish ห้ามกลุ่มเขียนได้</td></tr>
+            <tr><td><code>sudo chmod 644 &lt;file&gt;</code></td><td><code>-rw-r--r--</code></td><td><code>config.js</code>, <code>*.gpg</code>, ไฟล์เว็บ</td><td>ให้ user <code>nginx</code> / <code>_apt</code> (others) อ่านได้</td></tr>
+            <tr><td><code>chmod 600 .env</code></td><td><code>-rw-------</code></td><td><code>backend/.env</code>, <code>db/*.env</code></td><td>ซ่อนรหัสผ่าน DB จากคนอื่นบนเครื่อง</td></tr>
+            <tr><td><code>sudo chown -R sysadmin:sysadmin /srv/&lt;app&gt;</code></td><td>เปลี่ยนเจ้าของ+กลุ่มทั้งก้อน</td><td>แก้ตอนเผลอใช้ <code>sudo</code> สร้าง/แตกไฟล์</td><td>คืนสิทธิ์ทั้งหมดกลับมาเป็นของ <code>sysadmin</code> (+ เติม <code>find ... -type d -exec chmod g+s {} +</code> ถ้าลูกไม่มี <code>s</code>)</td></tr>
+          </tbody>
+        </table>
       </section>
 
       <!-- 4. FAST ERROR DIAGNOSTIC TABLE -->
