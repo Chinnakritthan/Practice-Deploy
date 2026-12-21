@@ -305,6 +305,11 @@
         </div>
 
         <div class="step-body">
+          <div class="prompt-card">
+            <div class="prompt-card-label">📄 โจทย์ภาษาอังกฤษ &amp; แปลไทย</div>
+            <div class="prompt-card-en">"${esc(step.promptEn)}"</div>
+            ${step.promptTh ? `<div class="prompt-card-th">🇹🇭 ${esc(step.promptTh)}</div>` : ''}
+          </div>
           <div class="tldr-bar"><span>⚡</span>${esc(step.tldr)}</div>
           ${anatomyHtml}
           ${bulletsHtml}
@@ -320,9 +325,8 @@
           </div>
 
           <details class="deep-drawer">
-            <summary>📄 ดูโจทย์ภาษาอังกฤษต้นฉบับ · ⚠️ จุดตายที่ทำให้ FAIL · 🔎 ทริคห้องสอบ</summary>
+            <summary>⚠️ จุดตายที่ทำให้ FAIL · 🔎 ทริคเปิด man / --help ในห้องสอบ</summary>
             <div class="drawer-grid">
-              <div class="drawer-en">"${esc(step.promptEn)}"</div>
               ${step.manTip ? `<div>🔎 <strong>ตัวช่วยในห้องสอบ:</strong> ${step.manTip}</div>` : ''}
               ${pitfallsHtml ? `<ul class="drawer-pitfalls">${pitfallsHtml}</ul>` : ''}
             </div>
