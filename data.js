@@ -62,45 +62,47 @@ find /srv/<app> -not -user sysadmin`,
         tldr: 'สูตรจำ: "apt update → คีย์ .gpg + ไฟล์ .list 4 คำ → update+install → enable --now → copy /. + g-w → rename default.conf → nginx -t + reload"',
         anatomy: [
           ['deb', 'ชนิด repo', 't-blue'],
-          ['[signed-by=/usr/share/keyrings/nginx.gpg]', 'ผูกกุญแจ', 't-purple'],
+          ['[signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg]', 'ผูกกุญแจ + chmod 644', 't-purple'],
           ['http://nginx.org/packages/ubuntu', 'URL', 't-cyan'],
           ['noble', 'รุ่น Ubuntu 24.04', 't-green'],
           ['nginx', 'Component (ห้ามลืม!)', 't-amber'],
         ],
         bullets: [
           ['ทำไมต้อง nginx.org?', 'ได้เวอร์ชันใหม่ (1.30.x), ใช้ /etc/nginx/conf.d/*.conf, worker = nginx (ไม่ใช่ www-data!)'],
-          ['ทำไม copy ด้วย /.', 'cp -r /srv/<app>/frontend/. /var/www/<app>/ จะไม่สร้างโฟลเดอร์ซ้อน'],
-          ['ทำไมต้อง rename default.conf?', 'nginx อ่านเฉพาะไฟล์ลงท้าย .conf — เปลี่ยนเป็น .disabled = ปิดแต่ไม่ลบ'],
+          ['ทำไม copy ด้วย frontend/.', 'ls -la /srv/<app> ก่อนเสมอ! copy เฉพาะ frontend/. จะไม่ติด backend/ เข้าไปใน /var/www/'],
+          ['server_name ต้องมีชื่อเครื่อง!', 'ใส่ทั้งชื่อโดเมน + ชื่อเครื่อง (practice และ lvmXXXXX) คู่กับ listen 80 default_server;'],
         ],
         cmd: `# 1. อัปเดตก่อนเสมอ (ไม่งั้น apt-cache จะหา nginx ไม่เจอ!)
 sudo apt update
 apt-cache policy nginx    # จดเลขเวอร์ชัน Ubuntu เดิม (เช่น 1.24.0) ไว้ถ้ามีถาม!
 
-# 2. โหลดคีย์ + สร้างไฟล์ repo (ใช้ nano -w เพื่อไม่ให้ตัดบรรทัด!)
-curl -fsSL https://nginx.org/keys/nginx_signing.key | sudo gpg --dearmor -o /usr/share/keyrings/nginx.gpg
-sudo nano -w /etc/apt/sources.list.d/nginx.list
-# วาง 1 บรรทัดนี้เป๊ะๆ:
-# deb [signed-by=/usr/share/keyrings/nginx.gpg] http://nginx.org/packages/ubuntu noble nginx
+# 2. โหลดคีย์ + ตั้ง chmod 644 + เขียน nginx.list (ใช้ tee กัน nano ตัดบรรทัด!)
+curl -fsSL https://nginx.org/keys/nginx_signing.key | sudo gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg
+sudo chmod 644 /usr/share/keyrings/nginx-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/ubuntu noble nginx" | sudo tee /etc/apt/sources.list.d/nginx.list
 
-# 3. ติดตั้ง + เปิดใช้งาน
-sudo apt update && sudo apt install -y nginx
+# 3. อัปเดต → เช็ก policy ว่าเปลี่ยนเป็น nginx.org แล้ว → ค่อย install!
+sudo apt update
+apt-cache policy nginx    # ⚠️ ต้องเห็น Candidate: 1.30.x-1~noble จาก nginx.org!
+sudo apt install -y nginx
 systemctl is-active nginx          # จดก่อน start (ได้ inactive!)
 sudo systemctl enable --now nginx
 
-# 4. Copy เว็บไป /var/www/<app> + ถอดสิทธิ์กลุ่มเขียน + ทำ config.js
+# 4. Copy เฉพาะ frontend/. ไป /var/www/<app> + ถอดสิทธิ์กลุ่มเขียน + ทำ config.js
 sudo mkdir -p /var/www/<app>
 sudo cp -r /srv/<app>/frontend/. /var/www/<app>/
 sudo chmod -R g-w /var/www/<app>
+ls -la /var/www/<app>              # เช็กชื่อไฟล์ตัวอย่าง (เช่น config.example.js)
 sudo cp /var/www/<app>/config.example.js /var/www/<app>/config.js
 sudo nano /var/www/<app>/config.js   # ใส่รหัส 11 หลัก
 sudo chmod 644 /var/www/<app>/config.js
 
-# 5. ปิด default.conf + เขียน <app>.conf + เช็กและ reload
+# 5. ปิด default.conf + เขียน <app>.conf (ใส่ชื่อเครื่องใน server_name ด้วย!) + reload
 sudo mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled
 sudo nano /etc/nginx/conf.d/<app>.conf
 # server {
 #     listen 80 default_server;
-#     server_name <domain>;
+#     server_name <domain> practice lvmXXXXX lvmXXXXX.sit.kmutt.ac.th;
 #     root /var/www/<app>;
 #     index index.html;
 #     access_log /var/log/nginx/<app>.access.log;
@@ -173,11 +175,10 @@ mysql -u <user> -p -e "SHOW DATABASES;"`,
           ['ทำไมห้าม migrate dev?', 'migrate dev จะสร้าง shadow DB แล้วพัง P3014 → ใช้ migrate deploy แทน!'],
           ['ทำไมต้อง npm ci?', 'ติดตั้งตรงตาม package-lock.json เป๊ะๆ (ห้ามใช้ npm install)'],
         ],
-        cmd: `# 1. ลง Node.js v24 จาก NodeSource (ใช้ nodistro main!)
-curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/node.gpg
-sudo nano -w /etc/apt/sources.list.d/node.list
-# วาง 1 บรรทัดนี้เป๊ะๆ:
-# deb [signed-by=/usr/share/keyrings/node.gpg] https://deb.nodesource.com/node_24.x nodistro main
+        cmd: `# 1. ลง Node.js v24 จาก NodeSource (ใช้ nodistro main! + chmod 644 + tee)
+curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
+sudo chmod 644 /usr/share/keyrings/nodesource.gpg
+echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
 sudo apt update && sudo apt install -y nodejs
 
 # 2. ลง dependency + สร้าง .env ล็อกสิทธิ์ 600
@@ -439,11 +440,13 @@ stty -ixon`,
         cmd: `sudo apt update
 apt-cache policy nginx    # จด M1 (เช่น 1.24.0)
 
-curl -fsSL https://nginx.org/keys/nginx_signing.key | sudo gpg --dearmor -o /usr/share/keyrings/nginx.gpg
-sudo nano -w /etc/apt/sources.list.d/nginx.list
-# 1 บรรทัด: deb [signed-by=/usr/share/keyrings/nginx.gpg] http://nginx.org/packages/ubuntu noble nginx
+curl -fsSL https://nginx.org/keys/nginx_signing.key | sudo gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg
+sudo chmod 644 /usr/share/keyrings/nginx-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/ubuntu noble nginx" | sudo tee /etc/apt/sources.list.d/nginx.list
 
-sudo apt update && sudo apt install -y nginx
+sudo apt update
+apt-cache policy nginx     # ⚠️ เช็กก่อนลงว่า Candidate เป็น 1.30.x-1~noble จาก nginx.org!
+sudo apt install -y nginx
 nginx -v                   # จด M2 (เช่น 1.30.4)
 systemctl is-active nginx  # จด M3 (inactive)
 sudo systemctl enable --now nginx`,
@@ -482,9 +485,9 @@ sudo ufw enable`,
         title: 'แตก noticeboard.tar.gz 1 ชั้น → Copy ไป /var/www/board (g-w) → config.js',
         tldr: 'สูตรจำ: "/srv/board = ทีมเขียนได้ (2775 + strip=1 + find g+w) · /var/www/board = เว็บอ่านอย่างเดียว (cp /. + chmod -R g-w)"',
         bullets: [
-          ['จุด FAIL อันดับ 1', 'ลืม --strip-components=1 ทำให้ index.html ซ้อนอยู่ใน noticeboard/'],
-          ['จุด FAIL อันดับ 2', 'ลืม find /srv/board -perm -u+w -exec chmod g+w {} +'],
-          ['จุด FAIL อันดับ 3', 'ลืม /. ตอน cp -r /srv/board/. /var/www/board/'],
+          ['จุด FAIL อันดับ 1', 'ลืม --strip-components=1 ทำให้ไฟล์ซ้อนอยู่ใน noticeboard/'],
+          ['จุด FAIL อันดับ 2', 'เผลอ copy /srv/board/. ทั้งก้อน (ติด backend/ มาด้วย!) — ต้อง copy เฉพาะ /srv/board/frontend/.'],
+          ['จุด FAIL อันดับ 3', 'ไฟล์ตัวอย่างชื่อ config.example.js (ไม่ใช่ config.js.example!) — เช็ก ls -la ก่อนเสมอ'],
         ],
         cmd: `sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/board
 tar -xzf /home/public/labs/lab03mock/noticeboard.tar.gz -C /srv/board --strip-components=1
@@ -500,8 +503,9 @@ sudo chmod 644 /var/www/board/config.js`,
         verifyCmd: `ls -la /srv/board
 ls -la /var/www/board
 find /var/www/board -perm /g+w`,
-        verifyGood: `เห็น index.html ชั้นแรกทั้ง /srv/board และ /var/www/board · find -perm /g+w ว่างเปล่า`,
-        verifyBad: `เห็นโฟลเดอร์ noticeboard/ หรือ board/ แทน index.html!`,
+        verifyGood: `/srv/board มี backend/ + frontend/ ชั้นแรก (drwxrwsr-x sysadmin)
+/var/www/board มี index.html, config.example.js, config.js ชั้นแรก (ไม่มี backend/ และ find -perm /g+w ว่าง!)`,
+        verifyBad: `เห็น backend/ หรือ frontend/ หรือ noticeboard/ อยู่ใน /var/www/board/!`,
         promptEn: 'Unpack 1 level at `/srv/board` (sysadmin, group-writable). Copy to `/var/www/board` (not group-writable). Create readable `config.js` with 11-digit student ID.',
         manTip: 'เช็กไฟล์ข้างใน archive ก่อนแตกด้วย <code>tar -tzf /home/public/labs/lab03mock/noticeboard.tar.gz</code>',
         pitfalls: ['ต้องมี <code>index.html</code> อยู่ที่ <code>/var/www/board/index.html</code> ตรงๆ เท่านั้น'],
@@ -547,8 +551,11 @@ curl -s -H 'Host: status.int134.local' http://localhost/`,
 status.int134.local → Machine is UP`,
         verifyBad: `ได้ Welcome to nginx! หรือ 403/404 → เช็ก default.conf.disabled, root path และสั่ง reload!`,
         promptEn: 'Serve `/var/www/board` via `board.conf` as `default_server` with logs under `/var/log/nginx/`. Serve `status.int134.local` from `/var/www/status`. Rename `default.conf` out of service.',
-        manTip: 'หลัง exit ออกมาบน VM หลัก เช็กจากภายนอกด้วย <code>curl -I http://127.0.0.1:10080/</code>',
-        pitfalls: ['ใส่ <code>default_server</code> 2 ไฟล์พร้อมกัน → <code>nginx -t</code> error ทันที'],
+        manTip: '⚠️ ต้องพิมพ์ <code>exit</code> ออกจาก [practice] ก่อน แล้วค่อยรัน <code>curl -I http://127.0.0.1:10080/</code> บน VM หลัก (ถ้ารันข้างใน [practice] จะขึ้น Failed to connect!)',
+        pitfalls: [
+          'ลืมใส่ชื่อเครื่อง (<code>practice lvmXXXXX lvmXXXXX.sit.kmutt.ac.th</code>) ใน <code>server_name</code> ของ <code>board.conf</code> → FAIL ข้อ "answers to the machine\'s own name"!',
+          'ใส่ <code>default_server</code> 2 ไฟล์พร้อมกัน → <code>nginx -t</code> error ทันที',
+        ],
       },
     ],
     questions: [

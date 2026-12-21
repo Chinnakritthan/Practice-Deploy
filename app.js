@@ -140,9 +140,9 @@
         <div class="bento-card b-green">
           <div class="bento-head"><h3>🟩 Part A — Web Server (nginx.org)</h3><span class="bento-tag">พอร์ต 80</span></div>
           <ul class="bento-mini-list">
-            <li>• <code>apt update</code> → คีย์ <code>nginx.gpg</code> + <code>nginx.list</code> → <code>install</code> → <code>enable --now</code></li>
-            <li>• <code>cp -r .../frontend/. /var/www/&lt;app&gt;/</code> + <code>chmod -R g-w</code></li>
-            <li>• <code>mv default.conf default.conf.disabled</code> + <code>default_server</code> + <code>nginx -t</code></li>
+            <li>• <code>sudo apt update</code> → คีย์ <code>nginx-archive-keyring.gpg</code> (<code>chmod 644</code>) + <code>nginx.list</code> → <code>update+install</code></li>
+            <li>• <code>cp -r /srv/&lt;app&gt;/frontend/. /var/www/&lt;app&gt;/</code> + <code>chmod -R g-w</code> + <code>config.example.js</code> → <code>config.js</code></li>
+            <li>• <code>mv default.conf default.conf.disabled</code> + <code>default_server</code> + ใส่ชื่อเครื่องใน <code>server_name</code></li>
           </ul>
         </div>
         <div class="bento-card b-purple">
@@ -186,7 +186,7 @@
         <div class="visual-panel-title">1) โครงสร้างไฟล์ APT <code>.list</code> (ต้องอยู่ 1 บรรทัดเดียว · ขาดคำสุดท้ายจะขึ้น Malformed entry Component!)</div>
         <div class="anatomy-strip">
           <div class="anat-piece t-blue"><span class="anat-code">deb</span><span class="anat-desc">1. ชนิดแพ็กเกจ</span></div>
-          <div class="anat-piece t-purple"><span class="anat-code">[signed-by=/usr/share/keyrings/nginx.gpg]</span><span class="anat-desc">2. ชื่อไฟล์ key ต้องตรงเป๊ะ</span></div>
+          <div class="anat-piece t-purple"><span class="anat-code">[signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg]</span><span class="anat-desc">2. ชื่อไฟล์ key ต้องตรง + chmod 644</span></div>
           <div class="anat-piece t-cyan"><span class="anat-code">http://nginx.org/packages/ubuntu</span><span class="anat-desc">3. URL เว็บผู้ผลิต</span></div>
           <div class="anat-piece t-green"><span class="anat-code">noble</span><span class="anat-desc">4. รุ่น Ubuntu (Node ใช้ nodistro)</span></div>
           <div class="anat-piece t-amber"><span class="anat-code">nginx</span><span class="anat-desc">5. Component (Node ใช้ main)</span></div>
@@ -194,20 +194,23 @@
       </section>
 
       <section class="visual-panel">
-        <div class="visual-panel-title">2) ทำไมต้อง <code>--strip-components=1</code> และ <code>cp -r /srv/board/.</code> ?</div>
+        <div class="visual-panel-title">2) แตก 1 ชั้น (<code>--strip-components=1</code>) + Copy เฉพาะ <code>frontend/.</code> ไป <code>/var/www/board/</code>!</div>
         <div class="compare-grid">
           <div class="compare-box good">
-            <strong>✅ ถูก (1 ชั้น — Nginx หา index.html เจอ!)</strong>
-            <pre>/srv/board/
+            <strong>✅ ถูก (/var/www/board มี index.html อยู่ชั้นแรก!)</strong>
+            <pre>/srv/board/          → backend/, frontend/
+/var/www/board/      ← cp -r /srv/board/frontend/. /var/www/board/
   ├── index.html
   ├── style.css
-  └── config.js.example</pre>
+  ├── config.example.js  → cp เป็น config.js (ใส่รหัส 11 หลัก)
+  └── data/</pre>
           </div>
           <div class="compare-box bad">
-            <strong>❌ พลาด (ซ้อน 2 ชั้น — ขึ้น 403/404 และ FAIL รวด!)</strong>
-            <pre>/srv/board/
-  └── noticeboard/     ← ลืม --strip-components=1!
-       └── index.html</pre>
+            <strong>❌ พลาด (ซ้อนโฟลเดอร์ หรือติด backend/ มาด้วย → FAIL!)</strong>
+            <pre>/srv/board/noticeboard/...   ← ลืม --strip-components=1!
+/var/www/board/
+  ├── backend/       ← พลาด! เผลอ copy /srv/board/. ทั้งก้อน!
+  └── frontend/      ← nginx หา index.html ไม่เจอ (403/404)!</pre>
           </div>
         </div>
       </section>
@@ -232,7 +235,10 @@
         <tbody>
           <tr><td><code>Unable to locate package ...</code></td><td>เครื่องซ้อมเพิ่งรีเซ็ต ยังไม่มีดัชนี apt</td><td><code>sudo apt update</code> ก่อน 1 รอบ!</td></tr>
           <tr><td><code>install: invalid user ''</code></td><td>ตัวแปร <code>$USER</code> ว่างใน practice container</td><td>พิมพ์ชื่อ <code>sysadmin</code> ตรงๆ แทน <code>"$USER"</code></td></tr>
-          <tr><td><code>Malformed entry 1 (Component)</code></td><td>ไฟล์ <code>.list</code> ขาดคำสุดท้าย หรือตัดตก 2 บรรทัด</td><td><code>sudo nano -w /etc/apt/sources.list.d/...list</code> ให้ครบ 1 บรรทัด</td></tr>
+          <tr><td><code>Malformed entry 1 (Component)</code></td><td>ไฟล์ <code>.list</code> ขาดคำสุดท้าย หรือโดน nano ตัด 2 บรรทัด</td><td>ใช้ <code>echo "..." | sudo tee ...list</code> หรือ <code>sudo nano -w</code> ให้ครบ 1 บรรทัด</td></tr>
+          <tr><td><code>NO_PUBKEY 2FD21310B49F6B46</code></td><td>ชื่อไฟล์ใน <code>signed-by=</code> ไม่ตรง หรือไฟล์ <code>.gpg</code> ว่าง/อ่านไม่ได้</td><td>โหลด key ใหม่ + <code>sudo chmod 644 /usr/share/keyrings/nginx-archive-keyring.gpg</code> + เช็กชื่อให้ตรงกับ <code>nginx.list</code></td></tr>
+          <tr><td><code>socket() [::]:80 failed</code> (Address family)</td><td>เผลอลง nginx ตัวเก่าของ Ubuntu (1.24.0) ซึ่งเปิด IPv6</td><td><code>sudo apt purge -y 'nginx*' && sudo apt autoremove -y</code> → เช็ก <code>apt-cache policy nginx</code> เป็น <code>nginx.org</code> แล้วลงใหม่</td></tr>
+          <tr><td><code>Failed to connect 127.0.0.1:10080</code></td><td>เผลอเทสต์พอร์ต 10080 ข้างใน <code>[practice]</code></td><td>พิมพ์ <code>exit</code> ออกมาบน VM หลักก่อนแล้วค่อย <code>curl -I http://127.0.0.1:10080/</code></td></tr>
           <tr><td><code>Connection refused</code></td><td>Service ยังไม่ได้รัน หรือพอร์ตผิด</td><td><code>systemctl status ...</code> + <code>ss -tln</code></td></tr>
           <tr><td><code>Connection timed out</code> (ค้าง)</td><td>ติด <strong>UFW Firewall</strong></td><td><code>sudo ufw status verbose</code> → <code>sudo ufw allow 80/tcp</code></td></tr>
           <tr><td><code>502 Bad Gateway</code></td><td>Nginx คุยกับ Node.js API ไม่ได้</td><td>เช็ก <code>journalctl -u &lt;app&gt;-api</code> และพอร์ตใน <code>proxy_pass</code></td></tr>
