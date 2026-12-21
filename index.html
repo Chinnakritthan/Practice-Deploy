@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>INT134 System Deployment — คู่มือวิธีคิด &amp; เช็กผลสอบปฏิบัติ</title>
+  <title>INT134 Visual Exam Guide — จำง่าย เห็นภาพ เช็กผลเองเป็น</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,13 +16,13 @@
       <div class="sidebar-brand">
         <div class="logo-badge">INT134</div>
         <div>
-          <div class="brand-title">System Deployment</div>
-          <div class="brand-sub">เข้าใจวิธีคิด · เช็กผลเองเป็น</div>
+          <div class="brand-title">Visual Exam Guide</div>
+          <div class="brand-sub">เห็นภาพ · จำง่าย · ไม่ใช้ Docker</div>
         </div>
       </div>
 
       <div class="search-wrap">
-        <input type="search" id="searchInput" placeholder="ค้นหาคำสั่ง / หัวข้อ (เช่น setgid, ufw, mysql)..." />
+        <input type="search" id="searchInput" placeholder="ค้นหาคำสั่ง / ปัญหา (เช่น 2775, 502, mysql)..." />
       </div>
 
       <nav class="nav-list" id="navList" aria-label="Modules"></nav>
@@ -30,7 +30,7 @@
       <div class="sidebar-footer">
         <div class="overall-box">
           <div class="overall-row">
-            <span>ความคืบหน้าทั้งหมด</span>
+            <span>ซ้อมและเช็กแล้ว</span>
             <strong id="overallPct">0%</strong>
           </div>
           <div class="bar-track">
@@ -38,33 +38,31 @@
           </div>
         </div>
         <div class="sidebar-actions">
-          <button id="themeToggleBtn" class="btn-outline" title="สลับโหมดสว่าง/มืด">☀️ โหมดสว่าง</button>
-          <button id="resetProgressBtn" class="btn-outline btn-danger-outline" title="ล้างติ๊กทั้งหมด">↺ ล้างติ๊ก</button>
+          <button id="themeToggleBtn" class="btn-outline">☀️ โหมดสว่าง</button>
+          <button id="resetProgressBtn" class="btn-outline btn-danger-outline">↺ ล้างติ๊ก</button>
         </div>
       </div>
     </aside>
 
-    <!-- MAIN CONTENT -->
+    <!-- MAIN -->
     <div class="main-wrap">
       <header class="topbar">
         <div class="topbar-left">
           <button id="mobileMenuBtn" class="mobile-menu-btn" aria-label="เปิดเมนู">☰</button>
           <div>
-            <h1 id="moduleHeading">ภาพรวม &amp; กลยุทธ์ห้องสอบ</h1>
-            <p id="moduleSubtitle" class="muted">Ubuntu 24.04 (Noble) · Closed-Book Practical Exam Guide</p>
+            <h1 id="moduleHeading">ภาพรวม &amp; โปสเตอร์จำง่าย</h1>
+            <p id="moduleSubtitle" class="muted">Ubuntu 24.04 (Noble) · Closed Book · Setup + A–E</p>
           </div>
         </div>
         <div class="topbar-right">
-          <label class="switch-pill" title="ซ่อนกล่องคำสั่งทุกข้อ เพื่อให้ฝึกคิดคำสั่งเองจากโจทย์ก่อนกดเปิดดู">
+          <label class="switch-pill" title="ซ่อนกล่องคำสั่งเพื่อฝึกนึกเองก่อนกดเปิดดู">
             <input type="checkbox" id="selfTestToggle" />
-            <span>🧠 โหมดฝึกคิดเอง (ซ่อนคำสั่ง)</span>
+            <span>🧠 ฝึกคิดเอง (ซ่อนคำสั่ง)</span>
           </label>
         </div>
       </header>
 
-      <main class="content-area" id="contentArea">
-        <!-- Rendered dynamically by app.js -->
-      </main>
+      <main class="content-area" id="contentArea"></main>
     </div>
   </div>
 

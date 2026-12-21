@@ -1,7 +1,7 @@
-// INT134 System Deployment — Conceptual Study Guide Controller
+// INT134 Visual Exam Guide Controller
 
 (function () {
-  const STORAGE_KEY = 'int134_study_checked_v1';
+  const STORAGE_KEY = 'int134_visual_checked_v2';
   const THEME_KEY = 'int134_study_theme_v1';
 
   const state = {
@@ -36,7 +36,16 @@
     return STUDY_MODULES.flatMap(m => (m.steps || []).map(s => ({ ...s, moduleId: m.id, moduleTitle: m.navTitle })));
   }
 
-  // --- SIDEBAR & PROGRESS ---
+  function makeCodeBox(codeText) {
+    const id = 'code_' + Math.random().toString(36).slice(2, 9);
+    return `
+      <div class="code-box">
+        <button class="copy-btn" data-copy-target="${id}">คัดลอก</button>
+        <pre id="${id}">${esc(codeText)}</pre>
+      </div>
+    `;
+  }
+
   function renderSidebar() {
     const navList = $('navList');
     navList.innerHTML = '';
@@ -77,153 +86,188 @@
     $('overallBar').style.width = `${pct}%`;
   }
 
-  // --- COPY BUTTON HELPER ---
-  function makeCodeBox(codeText) {
-    const id = 'code_' + Math.random().toString(36).slice(2, 9);
-    return `
-      <div class="code-box">
-        <button class="copy-btn" data-copy-target="${id}">คัดลอก</button>
-        <pre id="${id}">${esc(codeText)}</pre>
-      </div>
-    `;
-  }
-
-  // --- OVERVIEW PAGE ---
+  // --- VISUAL OVERVIEW + 1-PAGE BENTO CHEAT SHEET ---
   function renderOverview() {
-    $('moduleHeading').textContent = 'ภาพรวม & กลยุทธ์การสอบปฏิบัติ INT134';
-    $('moduleSubtitle').textContent = 'Ubuntu 24.04 (Noble) · Closed Book · ไม่อนุญาตให้ใช้ Docker · Setup + A–E Full-Stack';
+    $('moduleHeading').textContent = 'ภาพรวมทั้งระบบ & โปสเตอร์จำหน้าเดียว';
+    $('moduleSubtitle').textContent = 'ดูภาพเดียวเข้าใจทั้งข้อสอบ (Setup + A–E) · ห้ามใช้ Docker · Ubuntu 24.04 Noble';
 
     $('contentArea').innerHTML = `
-      <div class="intro-banner">
-        <h2>🎯 วิธีใช้เว็บนี้ให้สอบผ่านแบบ Closed Book</h2>
-        <p>ข้อสอบจริงจะ<strong>ไม่บอกคำสั่ง</strong> แต่จะเขียนเป็น <em>ผลลัพธ์ (Outcomes)</em> และเปลี่ยนชื่อ path/user/port ใหม่ทั้งหมดจากแล็บที่เคยทำ ให้ฝึกอ่านทีละการ์ดตามลำดับ: <strong>แปลโจทย์ → เข้าใจว่าทำไมต้องใช้คำสั่งนี้ → ลองคิดเอง (เปิดสวิตช์ "โหมดฝึกคิดเอง" มุมขวาบน) → ตรวจเช็กผลด้วยตัวเองบน VM</strong></p>
-      </div>
-
-      <div class="section-heading">4 กฎทองในห้องสอบปฏิบัติ (พลาดบ่อยที่สุด!)</div>
-      <div class="grid-2">
-        <div class="info-card">
-          <h3>1. อ่านชื่อจากโจทย์ใหม่ทุกตัว — ห้ามจำจากแล็บเก่า</h3>
-          <p>ทุกชื่อในข้อสอบจริงจะถูกเปลี่ยนใหม่หมด (เช่น <code>/srv/board</code>, <code>depot</code>, <code>board.conf</code>) เช็กชื่อ path, user, port, log filename จากใบข้อสอบก่อนพิมพ์ทุกครั้ง</p>
+      <!-- 1. ARCHITECTURE FLOW DIAGRAM -->
+      <section class="visual-panel">
+        <div class="visual-panel-title">🗺️ ภาพใหญ่ทั้งระบบที่ต้อง Deploy ในข้อสอบจริง (จำภาพนี้ไว้แล้วทุกขั้นจะเชื่อมกันหมด!)</div>
+        <div class="arch-flow">
+          <div class="arch-node c-blue">
+            <div class="node-icon">🌐</div>
+            <div class="node-name">คนข้างนอก + UFW</div>
+            <div class="node-sub">ผ่าน Firewall เข้ามา</div>
+            <span class="arch-tag open">เปิดแค่ 22 &amp; 80</span>
+          </div>
+          <div class="arch-arrow">── :80 ──▶</div>
+          <div class="arch-node c-green">
+            <div class="node-icon">🟩</div>
+            <div class="node-name">Nginx (nginx.org)</div>
+            <div class="node-sub"><code>/</code> → <code>/var/www/&lt;app&gt;</code><br><code>/api/</code> → Reverse Proxy</div>
+            <span class="arch-tag open">0.0.0.0:80</span>
+          </div>
+          <div class="arch-arrow">─ proxy_pass ─▶</div>
+          <div class="arch-node c-amber">
+            <div class="node-icon">🟨</div>
+            <div class="node-name">Node.js v24 API</div>
+            <div class="node-sub">รันใต้ <code>systemd</code><br>(User=sysadmin, .env 600)</div>
+            <span class="arch-tag closed">127.0.0.1:&lt;PORT&gt;</span>
+          </div>
+          <div class="arch-arrow">─ 127.0.0.1 ─▶</div>
+          <div class="arch-node c-purple">
+            <div class="node-icon">🟦</div>
+            <div class="node-name">MySQL 8</div>
+            <div class="node-sub">DB <code>utf8mb4</code><br>User สิทธิ์เฉพาะ DB</div>
+            <span class="arch-tag closed">127.0.0.1:3306</span>
+          </div>
         </div>
-        <div class="info-card">
-          <h3>2. จด "ค่าที่หายไปทันที" ก่อนกดคำสั่งถัดไป</h3>
-          <ul>
-            <li><code>apt-cache policy nginx</code> → จดเวอร์ชัน Ubuntu <strong>ก่อน</strong>เพิ่ม repo</li>
-            <li><code>systemctl is-active &lt;svc&gt;</code> → จด <strong>ก่อน</strong>สั่ง start</li>
-            <li><code>systemctl disable &lt;svc&gt;</code> → จด path หลัง <code>Removed</code></li>
-            <li><code>IDENTIFIED BY RANDOM PASSWORD</code> → จดทันที! โชว์ครั้งเดียว</li>
+      </section>
+
+      <!-- 2. 1-PAGE BENTO CHEAT SHEET (6 PARTS) -->
+      <div class="section-heading">🎯 โปสเตอร์จำสั้นๆ 6 พาร์ต (อ่านทวนก่อนเข้าห้องสอบใน 1 นาที!)</div>
+      <div class="bento-grid">
+        <div class="bento-card">
+          <div class="bento-head"><h3>📦 Setup — App Unpacked</h3><span class="bento-tag">3 บรรทัด</span></div>
+          <ul class="bento-mini-list">
+            <li>1. <code>sudo install -d -o sysadmin -g sysadmin -m 2775 /srv/&lt;app&gt;</code></li>
+            <li>2. <code>tar -xzf ... -C /srv/&lt;app&gt; --strip-components=1</code> <em>(ไม่ sudo!)</em></li>
+            <li>3. <code>find /srv/&lt;app&gt; -perm -u+w -exec chmod g+w {} +</code></li>
           </ul>
         </div>
-        <div class="info-card">
-          <h3>3. แยก 3 สถานะให้ออก: Installed ≠ Active ≠ Enabled</h3>
-          <ul>
-            <li><strong>Installed:</strong> แค่มีไฟล์บนดิสก์ (<code>dpkg-query -W</code>)</li>
-            <li><strong>Active:</strong> กำลังรันอยู่ตอนนี้ (<code>start/stop</code>, <code>is-active</code>)</li>
-            <li><strong>Enabled:</strong> เปิดอัตโนมัติตอนบูต (<code>enable/disable</code>, <code>is-enabled</code>)</li>
+        <div class="bento-card b-green">
+          <div class="bento-head"><h3>🟩 Part A — Web Server (nginx.org)</h3><span class="bento-tag">พอร์ต 80</span></div>
+          <ul class="bento-mini-list">
+            <li>• <code>apt update</code> → คีย์ <code>nginx.gpg</code> + <code>nginx.list</code> → <code>install</code> → <code>enable --now</code></li>
+            <li>• <code>cp -r .../frontend/. /var/www/&lt;app&gt;/</code> + <code>chmod -R g-w</code></li>
+            <li>• <code>mv default.conf default.conf.disabled</code> + <code>default_server</code> + <code>nginx -t</code></li>
           </ul>
         </div>
-        <div class="info-card">
-          <h3>4. Listening ≠ Reachable (เช็ก 2 ชั้นเสมอ)</h3>
-          <p><code>curl localhost</code> ได้ไม่ได้แปลว่าข้างนอกเข้าได้! ต้องเช็กคู่กันเสมอ: <code>ss -tln</code> (บริการเปิดพอร์ตอยู่ไหม) + <code>sudo ufw status verbose</code> (Firewall เปิดให้ผ่านไหม)</p>
+        <div class="bento-card b-purple">
+          <div class="bento-head"><h3>🟦 Part B — DB Server (MySQL 8)</h3><span class="bento-tag">127.0.0.1:3306</span></div>
+          <ul class="bento-mini-list">
+            <li>• <code>sudo apt install -y mysql-server</code> (เช็ก <code>127.0.0.1:3306</code>)</li>
+            <li>• <code>CREATE DATABASE &lt;db&gt; CHARACTER SET utf8mb4;</code></li>
+            <li>• <code>CREATE USER ... IDENTIFIED BY RANDOM PASSWORD;</code> + <code>GRANT ON &lt;db&gt;.*</code></li>
+          </ul>
+        </div>
+        <div class="bento-card b-amber">
+          <div class="bento-head"><h3>🟨 Part C — API (Node.js v24)</h3><span class="bento-tag">Prisma</span></div>
+          <ul class="bento-mini-list">
+            <li>• NodeSource <code>node_24.x nodistro main</code> → <code>apt install nodejs</code></li>
+            <li>• <code>npm ci</code> (ห้าม npm install!) + <code>chmod 600 .env</code> + <strong>URL-encode รหัส DB</strong></li>
+            <li>• <code>npx prisma migrate deploy</code> + <code>npx prisma generate</code></li>
+          </ul>
+        </div>
+        <div class="bento-card b-cyan">
+          <div class="bento-head"><h3>⚙️ Part D — Service (Systemd)</h3><span class="bento-tag">.service</span></div>
+          <ul class="bento-mini-list">
+            <li>• <code>User=sysadmin</code> · <code>WorkingDirectory=</code> · <code>EnvironmentFile=.env</code></li>
+            <li>• <code>ExecStart=/usr/bin/node .../server.js</code> · <code>Restart=always</code></li>
+            <li>• <code>daemon-reload</code> → <code>enable --now</code> → เช็ก <code>journalctl -u</code></li>
+          </ul>
+        </div>
+        <div class="bento-card b-red">
+          <div class="bento-head"><h3>🛡️ Part E — Firewall &amp; Integrated</h3><span class="bento-tag">Proxy + UFW</span></div>
+          <ul class="bento-mini-list">
+            <li>• เพิ่ม <code>location /api/ { proxy_pass http://127.0.0.1:&lt;PORT&gt;; }</code> ใน Nginx</li>
+            <li>• แก้ <code>HOST=127.0.0.1</code> ใน <code>.env</code> + <code>restart</code> API service</li>
+            <li>• UFW: <code>allow 22/tcp</code> + <code>allow 80/tcp</code> + <code>enable</code> (<strong>ห้ามเปิด 3306/API!</strong>)</li>
+          </ul>
         </div>
       </div>
 
-      <div class="section-heading">แพทเทิร์น 3 ขั้นตอนลง Vendor Repo (Nginx.org vs Node.js v24 ใช้สูตรเดียวกันเป๊ะ!)</div>
+      <!-- 3. VISUAL ANATOMY OF THE 3 HARDEST SYNTAXES -->
+      <div class="section-heading">🔍 แกะสีให้เห็นภาพ: 3 จุดที่คนสอบจำสับสนบ่อยที่สุด</div>
+
+      <section class="visual-panel">
+        <div class="visual-panel-title">1) โครงสร้างไฟล์ APT <code>.list</code> (ต้องอยู่ 1 บรรทัดเดียว · ขาดคำสุดท้ายจะขึ้น Malformed entry Component!)</div>
+        <div class="anatomy-strip">
+          <div class="anat-piece t-blue"><span class="anat-code">deb</span><span class="anat-desc">1. ชนิดแพ็กเกจ</span></div>
+          <div class="anat-piece t-purple"><span class="anat-code">[signed-by=/usr/share/keyrings/nginx.gpg]</span><span class="anat-desc">2. ชื่อไฟล์ key ต้องตรงเป๊ะ</span></div>
+          <div class="anat-piece t-cyan"><span class="anat-code">http://nginx.org/packages/ubuntu</span><span class="anat-desc">3. URL เว็บผู้ผลิต</span></div>
+          <div class="anat-piece t-green"><span class="anat-code">noble</span><span class="anat-desc">4. รุ่น Ubuntu (Node ใช้ nodistro)</span></div>
+          <div class="anat-piece t-amber"><span class="anat-code">nginx</span><span class="anat-desc">5. Component (Node ใช้ main)</span></div>
+        </div>
+      </section>
+
+      <section class="visual-panel">
+        <div class="visual-panel-title">2) ทำไมต้อง <code>--strip-components=1</code> และ <code>cp -r /srv/board/.</code> ?</div>
+        <div class="compare-grid">
+          <div class="compare-box good">
+            <strong>✅ ถูก (1 ชั้น — Nginx หา index.html เจอ!)</strong>
+            <pre>/srv/board/
+  ├── index.html
+  ├── style.css
+  └── config.js.example</pre>
+          </div>
+          <div class="compare-box bad">
+            <strong>❌ พลาด (ซ้อน 2 ชั้น — ขึ้น 403/404 และ FAIL รวด!)</strong>
+            <pre>/srv/board/
+  └── noticeboard/     ← ลืม --strip-components=1!
+       └── index.html</pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="visual-panel">
+        <div class="visual-panel-title">3) ความหมายตัวเลข Permission <code>2775</code> และ <code>600</code></div>
+        <div class="anatomy-strip">
+          <div class="anat-piece t-purple"><span class="anat-code">2</span><span class="anat-desc">setgid (ไฟล์ใหม่สืบทอดกลุ่ม · ขึ้นตัว s)</span></div>
+          <div class="anat-piece t-green"><span class="anat-code">7 (rwx)</span><span class="anat-desc">Owner: อ่าน+เขียน+เข้าได้</span></div>
+          <div class="anat-piece t-cyan"><span class="anat-code">7 (rwx)</span><span class="anat-desc">Group: ทีมเขียนไฟล์ข้างในได้</span></div>
+          <div class="anat-piece t-blue"><span class="anat-code">5 (r-x)</span><span class="anat-desc">Others: อ่านได้อย่างเดียว</span></div>
+          <div class="anat-piece t-red"><span class="anat-code">600 (-rw-------)</span><span class="anat-desc">ใช้กับ .env (เจ้าของอ่านเขียนคนเดียว!)</span></div>
+        </div>
+      </section>
+
+      <!-- 4. FAST ERROR DIAGNOSTIC TABLE -->
+      <div class="section-heading">🚑 เห็น Error แบบนี้ → แก้ตรงนี้ทันทีใน 5 วินาที!</div>
       <table class="data-table">
         <thead>
-          <tr>
-            <th>ขั้นตอน</th>
-            <th>Nginx ล่าสุด (nginx.org)</th>
-            <th>Node.js v24+ (NodeSource)</th>
-          </tr>
+          <tr><th>Error ที่โผล่บนจอ</th><th>แปลว่าอะไร</th><th>คำสั่งแก้ทันที</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td><strong>1. โหลด GPG Key</strong><br><span class="muted">เก็บไว้ที่ /usr/share/keyrings/</span></td>
-            <td><code>curl -fsSL https://nginx.org/keys/nginx_signing.key | sudo gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg</code></td>
-            <td><code>curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/nodesource.gpg</code></td>
-          </tr>
-          <tr>
-            <td><strong>2. เพิ่มไฟล์ Repo</strong><br><span class="muted">เก็บไว้ที่ /etc/apt/sources.list.d/</span></td>
-            <td><code>deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] http://nginx.org/packages/ubuntu noble nginx</code><br>→ <code>nginx.list</code></td>
-            <td><code>deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main</code><br>→ <code>nodesource.list</code></td>
-          </tr>
-          <tr>
-            <td><strong>3. อัปเดต &amp; ติดตั้ง</strong></td>
-            <td><code>sudo apt update && sudo apt install -y nginx</code><br>เช็ก: <code>nginx -v</code> (1.30.x), worker = <code>nginx</code></td>
-            <td><code>sudo apt update && sudo apt install -y nodejs</code><br>เช็ก: <code>node -v</code> (v24.x)</td>
-          </tr>
+          <tr><td><code>Unable to locate package ...</code></td><td>เครื่องซ้อมเพิ่งรีเซ็ต ยังไม่มีดัชนี apt</td><td><code>sudo apt update</code> ก่อน 1 รอบ!</td></tr>
+          <tr><td><code>install: invalid user ''</code></td><td>ตัวแปร <code>$USER</code> ว่างใน practice container</td><td>พิมพ์ชื่อ <code>sysadmin</code> ตรงๆ แทน <code>"$USER"</code></td></tr>
+          <tr><td><code>Malformed entry 1 (Component)</code></td><td>ไฟล์ <code>.list</code> ขาดคำสุดท้าย หรือตัดตก 2 บรรทัด</td><td><code>sudo nano -w /etc/apt/sources.list.d/...list</code> ให้ครบ 1 บรรทัด</td></tr>
+          <tr><td><code>Connection refused</code></td><td>Service ยังไม่ได้รัน หรือพอร์ตผิด</td><td><code>systemctl status ...</code> + <code>ss -tln</code></td></tr>
+          <tr><td><code>Connection timed out</code> (ค้าง)</td><td>ติด <strong>UFW Firewall</strong></td><td><code>sudo ufw status verbose</code> → <code>sudo ufw allow 80/tcp</code></td></tr>
+          <tr><td><code>502 Bad Gateway</code></td><td>Nginx คุยกับ Node.js API ไม่ได้</td><td>เช็ก <code>journalctl -u &lt;app&gt;-api</code> และพอร์ตใน <code>proxy_pass</code></td></tr>
+          <tr><td><code>Error P1012 / P1013</code></td><td>รหัสผ่านใน <code>DATABASE_URL</code> มี <code>/ % @ :</code></td><td>URL-encode รหัสด้วย <code>python3 urllib.parse.quote</code> 1 รอบ</td></tr>
+          <tr><td><code>Error P3014</code> (shadow DB)</td><td>เผลอรัน <code>prisma migrate dev</code></td><td>เปลี่ยนไปใช้ <code>npx prisma migrate deploy</code> แทน!</td></tr>
         </tbody>
       </table>
-
-      <div class="section-heading">ตารางวินิจฉัยปัญหา (Troubleshooting Decision Tree)</div>
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>อาการที่เจอ</th>
-            <th>สาเหตุที่แท้จริง</th>
-            <th>คำสั่งเช็ก &amp; แก้ทันที</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>curl: (7) Connection refused</code></td>
-            <td>Service ไม่ได้รัน หรือไม่ได้ listen บนพอร์ตนั้น</td>
-            <td><code>systemctl status nginx</code> · <code>ss -tln</code> → <code>sudo systemctl start ...</code></td>
-          </tr>
-          <tr>
-            <td><code>curl: (28) Connection timed out</code> (ค้างเงียบ)</td>
-            <td><strong>UFW Firewall</strong> บล็อกพอร์ตนั้นอยู่!</td>
-            <td><code>sudo ufw status verbose</code> → <code>sudo ufw allow 80/tcp</code></td>
-          </tr>
-          <tr>
-            <td>เข้าเว็บได้แต่เจอ <strong>Welcome to nginx!</strong></td>
-            <td><code>default.conf</code> ยังทำงานอยู่ หรือ block ของเราไม่ใช่ <code>default_server</code> หรือลืม <code>reload</code></td>
-            <td><code>sudo mv /etc/nginx/conf.d/default.conf .../default.conf.disabled</code> + <code>listen 80 default_server;</code> + <code>sudo nginx -t && sudo systemctl reload nginx</code></td>
-          </tr>
-          <tr>
-            <td>เข้าเว็บได้แต่เจอ <strong>403 Forbidden / 404 Not Found</strong></td>
-            <td>ไฟล์ <code>index.html</code> ไม่ได้อยู่ชั้นแรกของ <code>root</code> (แตกไฟล์ซ้อนโฟลเดอร์เพราะลืม <code>--strip-components=1</code>) หรือสิทธิ์ไฟล์ไม่ให้อื่นอ่าน</td>
-            <td><code>ls -la /var/www/board</code> → เช็กว่าเห็น <code>index.html</code> ตรงๆ และมีสิทธิ์อ่าน (<code>644</code>)</td>
-          </tr>
-          <tr>
-            <td><code>Permission denied</code> ตอนแตกไฟล์ / แก้ไฟล์ใน <code>/srv/...</code></td>
-            <td>สร้างโฟลเดอร์ด้วย <code>root</code> แล้วยังไม่เปลี่ยน owner หรือเผลอใช้ <code>sudo tar</code></td>
-            <td><code>ls -ld /srv/...</code> → สร้างด้วย <code>sudo install -d -o sysadmin -g sysadmin -m 2775</code> ก่อนเสมอ แล้วแตกไฟล์โดย<strong>ไม่ใช้ sudo</strong></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="section-heading">ตัวช่วยที่ "อนุญาตให้ใช้ได้" ในห้องสอบ Closed Book</div>
-      <div class="info-card">
-        <ul>
-          <li><code>&lt;cmd&gt; --help | grep &lt;คำค้น&gt;</code> — เร็วกว่าเปิด man เช่น <code>tar --help | grep strip</code>, <code>useradd --help</code></li>
-          <li><code>man &lt;cmd&gt;</code> — เปิดคู่มือ แล้วกด <code>/</code> พิมพ์คำค้น, กด <code>n</code> เลื่อนหาตัวถัดไป, กด <code>q</code> ออก</li>
-          <li><code>kill -l</code> — ดูตารางหมายเลข Signal ทั้งหมด (15 = SIGTERM, 9 = SIGKILL)</li>
-          <li><code>cat /usr/lib/systemd/system/ssh.service</code> — แอบดูโครงสร้างไฟล์ systemd unit ของระบบเวลาลืมชื่อ section <code>[Unit]/[Service]/[Install]</code></li>
-        </ul>
-      </div>
     `;
   }
 
-  // --- STEP CARD RENDERER ---
+  // --- CLEAN STEP CARD ---
   function renderStepCard(step, showModuleTag = false) {
     const isChecked = state.checkedIds.has(step.id);
     const hideCmd = state.selfTest && !state.revealedIds.has(step.id);
 
-    const flagsHtml = (step.flags || []).map(([flag, desc]) =>
-      `<div class="flag-item"><code>${esc(flag)}</code><span>— ${esc(desc)}</span></div>`
-    ).join('');
+    const anatomyHtml = (step.anatomy && step.anatomy.length)
+      ? `<div class="anatomy-strip">${step.anatomy.map(([code, desc, cls]) =>
+          `<div class="anat-piece ${cls}"><span class="anat-code">${esc(code)}</span><span class="anat-desc">${esc(desc)}</span></div>`
+        ).join('')}</div>`
+      : '';
+
+    const bulletsHtml = (step.bullets && step.bullets.length)
+      ? `<div class="key-bullets">${step.bullets.map(([head, text]) =>
+          `<div class="key-bullet"><strong>${esc(head)}</strong>${esc(text)}</div>`
+        ).join('')}</div>`
+      : '';
+
+    const cmdHtml = hideCmd
+      ? `<div class="cmd-hidden-cover">
+           <div>🧠 ลองนึกคำสั่งจากสูตรจำด้านบนก่อน แล้วค่อยกดเปิดเช็กครับ</div>
+           <button data-reveal-id="${step.id}">👁 เปิดดูคำสั่ง</button>
+         </div>`
+      : makeCodeBox(step.cmd);
 
     const pitfallsHtml = (step.pitfalls || []).map(p => `<li>${p}</li>`).join('');
-
-    const cmdBlockContent = hideCmd
-      ? `<div class="cmd-hidden-cover">
-           <div>🧠 ลองคิดคำสั่งและ flag เองจากโจทย์ + วิธีคิดด้านบนก่อนนะครับ</div>
-           <button data-reveal-id="${step.id}">👁 เปิดดูคำสั่งและคำอธิบาย Flag</button>
-         </div>`
-      : `${makeCodeBox(step.cmd)}
-         ${flagsHtml ? `<div class="flags-list">${flagsHtml}</div>` : ''}`;
 
     return `
       <article class="step-card ${isChecked ? 'checked' : ''}" id="step-${step.id}">
@@ -231,84 +275,58 @@
           <div class="step-title-wrap">
             <span class="step-num">${esc(step.num)}</span>
             <div>
-              ${showModuleTag ? `<div class="muted" style="font-size:11.5px;margin-bottom:2px;">${esc(step.moduleTitle)} · ${esc(step.section)}</div>` : ''}
+              ${showModuleTag ? `<div class="muted" style="font-size:11px;">${esc(step.moduleTitle)} · ${esc(step.section)}</div>` : ''}
               <h3 class="step-title">${esc(step.title)}</h3>
             </div>
           </div>
           <label class="check-toggle">
             <input type="checkbox" data-step-check="${step.id}" ${isChecked ? 'checked' : ''} />
-            <span>${isChecked ? 'เข้าใจ & เช็กแล้ว ✓' : 'ทำเครื่องหมายว่าเข้าใจ'}</span>
+            <span>${isChecked ? 'จำได้แล้ว ✓' : 'ติ๊กเมื่อเข้าใจ'}</span>
           </label>
         </div>
 
         <div class="step-body">
-          <div class="block block-prompt">
-            <div class="block-label">📄 โจทย์ภาษาอังกฤษ &amp; การถอดรหัส</div>
-            <div class="prompt-en">"${esc(step.promptEn)}"</div>
-            <div class="prompt-th">${esc(step.promptTh)}</div>
-          </div>
+          <div class="tldr-bar"><span>⚡</span>${esc(step.tldr)}</div>
+          ${anatomyHtml}
+          ${bulletsHtml}
+          ${cmdHtml}
 
-          <div class="block block-why">
-            <div class="block-label">🧠 วิธีคิด: ขั้นตอนนี้มายังไง? (Why)</div>
-            <p>${step.why}</p>
-            ${step.manTip ? `<div class="man-tip">🔎 <strong>วิธีนึกออกในห้องสอบ Closed Book:</strong> ${step.manTip}</div>` : ''}
-          </div>
-
-          <div class="block block-cmd">
-            <div class="block-label"><span>⌨️ คำสั่ง &amp; แกะความหมายทุก Flag</span></div>
-            ${cmdBlockContent}
-          </div>
-
-          <div class="block block-verify">
-            <div class="block-label">🔍 วิธีเช็กผลด้วยตัวเองบน VM (ก่อนรัน int134 check)</div>
+          <div class="verify-box">
+            <div class="verify-head">🔍 เช็กผลด้วยตัวเองบน VM</div>
             ${makeCodeBox(step.verifyCmd)}
-            <div class="verify-grid">
-              <div class="verify-good">
-                <strong>✅ แบบนี้คือผ่าน (GOOD):</strong>
-                <pre>${esc(step.verifyGood)}</pre>
-              </div>
-              <div class="verify-bad">
-                <strong>❌ แบบนี้คือพลาด (BAD):</strong>
-                <pre>${esc(step.verifyBad)}</pre>
-              </div>
+            <div class="compare-grid">
+              <div class="compare-box good"><strong>✅ แบบนี้ผ่าน:</strong><pre>${esc(step.verifyGood)}</pre></div>
+              <div class="compare-box bad"><strong>❌ แบบนี้พลาด:</strong><pre>${esc(step.verifyBad)}</pre></div>
             </div>
           </div>
 
-          ${pitfallsHtml ? `
-          <div class="block block-pitfall">
-            <div class="block-label">⚠️ จุดตายที่ทำให้ FAIL บ่อย</div>
-            <ul>${pitfallsHtml}</ul>
-          </div>` : ''}
+          <details class="deep-drawer">
+            <summary>📄 ดูโจทย์ภาษาอังกฤษต้นฉบับ · ⚠️ จุดตายที่ทำให้ FAIL · 🔎 ทริคห้องสอบ</summary>
+            <div class="drawer-grid">
+              <div class="drawer-en">"${esc(step.promptEn)}"</div>
+              ${step.manTip ? `<div>🔎 <strong>ตัวช่วยในห้องสอบ:</strong> ${step.manTip}</div>` : ''}
+              ${pitfallsHtml ? `<ul class="drawer-pitfalls">${pitfallsHtml}</ul>` : ''}
+            </div>
+          </details>
         </div>
       </article>
     `;
   }
 
-  // --- MODULE PAGE ---
   function renderModule(mod) {
     $('moduleHeading').textContent = mod.heading;
     $('moduleSubtitle').textContent = mod.subtitle;
 
     const tocHtml = (mod.steps || []).map(s =>
-      `<a class="toc-chip" href="#step-${s.id}">${esc(s.num)} ${esc(s.title.split(' ')[0])}...</a>`
+      `<a class="toc-chip" href="#step-${s.id}">${esc(s.num)} ${esc(s.section.split('—')[0].trim())}</a>`
     ).join('');
 
     let html = `
-      <div class="intro-banner">
-        <h2>ภาพรวมของบทนี้</h2>
-        <p>${esc(mod.intro)}</p>
+      <div class="visual-panel" style="border-left:4px solid var(--accent);">
+        <div style="font-size:13.5px;color:var(--muted);">${esc(mod.intro)}</div>
         <div class="toc-chips">${tocHtml}</div>
       </div>
     `;
-
-    if (mod.setupCmd) {
-      html += `
-        <div class="info-card">
-          <h3>🚀 ขั้นที่ 0: Setup ก่อนเริ่มทำ (รันบน VM ปกติ นอก practice machine)</h3>
-          ${makeCodeBox(mod.setupCmd)}
-        </div>
-      `;
-    }
 
     let lastSection = null;
     for (const step of (mod.steps || [])) {
@@ -320,17 +338,10 @@
     }
 
     if (mod.questions && mod.questions.length) {
-      html += `<div class="section-heading">📝 ถอดรหัสคำถาม M1–M${mod.questions.length} (answers.yaml)</div>`;
+      html += `<div class="section-heading">📝 ตารางคำตอบ M1–M${mod.questions.length} (answers.yaml)</div>`;
       html += `
         <table class="data-table">
-          <thead>
-            <tr>
-              <th style="width:65px;">Key</th>
-              <th>คำถามในโจทย์ (อังกฤษ)</th>
-              <th>วิธีหาคำตอบจากเครื่องจริง</th>
-              <th style="width:220px;">แนวคำตอบ / Shape</th>
-            </tr>
-          </thead>
+          <thead><tr><th style="width:55px;">Key</th><th>ถามเรื่องอะไร</th><th>ดูจากคำสั่งไหน</th><th style="width:200px;">แนวคำตอบ</th></tr></thead>
           <tbody>
             ${mod.questions.map(q => `
               <tr>
@@ -348,38 +359,33 @@
     $('contentArea').innerHTML = html;
   }
 
-  // --- SEARCH RESULTS ---
   function renderSearch(query) {
     const q = query.toLowerCase();
     $('moduleHeading').textContent = `ผลการค้นหา: "${query}"`;
-    $('moduleSubtitle').textContent = 'ค้นหาจากทุกบท (Mock 1–3 + ชุดเน้นพิเศษ)';
+    $('moduleSubtitle').textContent = 'ค้นหาจากทุกบท';
 
     const matched = allSteps().filter(s => {
-      const blob = [s.title, s.section, s.promptEn, s.promptTh, s.why, s.cmd, s.verifyCmd, ...(s.pitfalls || [])].join(' ').toLowerCase();
+      const blob = [s.title, s.section, s.tldr, s.promptEn, s.cmd, s.verifyCmd, s.verifyBad, ...(s.pitfalls || [])].join(' ').toLowerCase();
       return blob.includes(q);
     });
 
     if (!matched.length) {
-      $('contentArea').innerHTML = `<div class="empty-search">ไม่พบหัวข้อที่ตรงกับ "<strong>${esc(query)}</strong>" ลองคำอื่น เช่น <code>setgid</code>, <code>strip</code>, <code>nginx</code>, <code>mysql</code>, <code>node</code>, <code>ufw</code>, <code>daemon-reload</code></div>`;
+      $('contentArea').innerHTML = `<div class="empty-search">ไม่พบ "${esc(query)}" ลองคำอื่น เช่น <code>2775</code>, <code>strip</code>, <code>nginx</code>, <code>mysql</code>, <code>node</code>, <code>ufw</code>, <code>502</code></div>`;
       return;
     }
-
     $('contentArea').innerHTML = matched.map(s => renderStepCard(s, true)).join('');
   }
 
   function wireContentEvents() {
-    // Checkboxes
     $('contentArea').querySelectorAll('input[data-step-check]').forEach(cb => {
       cb.addEventListener('change', () => {
-        const id = cb.dataset.stepCheck;
-        if (cb.checked) state.checkedIds.add(id);
-        else state.checkedIds.delete(id);
+        if (cb.checked) state.checkedIds.add(cb.dataset.stepCheck);
+        else state.checkedIds.delete(cb.dataset.stepCheck);
         saveChecked();
         renderAll();
       });
     });
 
-    // Reveal buttons (Self-test mode)
     $('contentArea').querySelectorAll('button[data-reveal-id]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.revealedIds.add(btn.dataset.revealId);
@@ -387,7 +393,6 @@
       });
     });
 
-    // Copy buttons
     $('contentArea').querySelectorAll('button[data-copy-target]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const target = document.getElementById(btn.dataset.copyTarget);
@@ -415,7 +420,6 @@
     wireContentEvents();
   }
 
-  // Mobile sidebar helpers
   function closeMobileSidebar() {
     $('sidebar').classList.remove('open');
     $('sidebarBackdrop').classList.add('hidden');
@@ -444,7 +448,7 @@
   });
 
   $('resetProgressBtn').addEventListener('click', () => {
-    if (!confirm('ต้องการล้างเครื่องหมายติ๊ก "เข้าใจแล้ว" ทั้งหมดหรือไม่?')) return;
+    if (!confirm('ต้องการล้างติ๊กทั้งหมดหรือไม่?')) return;
     state.checkedIds.clear();
     saveChecked();
     renderAll();
