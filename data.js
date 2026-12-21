@@ -582,6 +582,415 @@ status.int134.local → Machine is UP`,
   },
 
   {
+    id: 'mock4',
+    navTitle: '📒 Mock Lab 4',
+    navDesc: 'MySQL 8 · Node v24 · Prisma · board-api (3400) + M1–M5',
+    heading: 'Mock Lab 4 — Deploy Backend and DBMS',
+    subtitle: '13 Outcomes + M1–M5 · พอร์ต API: 3400 (นอกเครื่อง: 13400) · DB/User: board · Unit: board-api.service',
+    intro: 'เตรียมไฟล์ก่อนเข้าเครื่องซ้อม (บน VM ปกติ): mkdir -p ~/int134/lab04mock && cp /home/public/labs/lab04mock/answers.yaml ~/int134/lab04mock/ แล้วแก้ใส่รหัส+ชื่อ จากนั้น int134 practice reset lab04mock && int134 practice lab04mock (เครื่องนี้มี nginx พอร์ต 80 และ /srv/board แตกไว้ให้เรียบร้อยแล้ว!)',
+    steps: [
+      {
+        id: 'm4-a',
+        section: 'A. The database server (MySQL 8)',
+        num: '4.1',
+        title: 'ติดตั้ง MySQL 8, เช็ก enabled/active และเช็กว่าฟังเฉพาะ 127.0.0.1:3306',
+        tldr: 'สูตรจำ: "apt update → install mysql-server → เช็ก enabled/active → ss -tln ต้องเห็น 127.0.0.1:3306 (ห้ามเปิด UFW 3306!)"',
+        bullets: [
+          ['3 สถานะต้องครบ', 'installed (MySQL 8), enabled ตอนบูต, และ active ตอนนี้'],
+          ['Localhost เท่านั้น', 'ss -tln ต้องเห็น 127.0.0.1:3306 (ไม่เปิดออก 0.0.0.0 และห้ามเปิดพอร์ต 3306 ใน UFW)'],
+        ],
+        cmd: `sudo apt update
+sudo apt install -y mysql-server
+sudo systemctl enable --now mysql`,
+        verifyCmd: `systemctl is-enabled mysql && systemctl is-active mysql
+sudo mysql -e "SELECT VERSION();"
+ss -tln | grep 3306`,
+        verifyGood: `enabled / active · VERSION() = 8.0.x · 127.0.0.1:3306`,
+        verifyBad: `0.0.0.0:3306 หรือ inactive / disabled`,
+        promptEn: 'MySQL 8 is installed, it starts at boot, and it is running now. Those are three different things. The database server answers on this machine only. It must not be on the network.',
+        promptTh: 'แปล: ติดตั้ง MySQL 8 ให้เปิดตอนบูต (enabled) และทำงานตอนนี้ (active) โดยต้องฟังเฉพาะเครื่องตัวเองเท่านั้น (127.0.0.1:3306) ห้ามเปิดออกสู่เครือข่าย',
+        manTip: 'เช็กสถานะ 3 อย่างแยกกัน: <code>dpkg-query -W mysql-server</code>, <code>systemctl is-enabled mysql</code>, <code>systemctl is-active mysql</code>',
+        pitfalls: ['ห้ามรัน <code>sudo ufw allow 3306/tcp</code> เด็ดขาด'],
+      },
+      {
+        id: 'm4-b',
+        section: 'B. A database and a user of its own',
+        num: '4.2',
+        title: 'สร้าง DB board (utf8mb4) + User board@localhost แบบ RANDOM PASSWORD + GRANT เฉพาะ board.*',
+        tldr: 'สูตรจำ: "CREATE DATABASE board utf8mb4 → CREATE USER \'board\'@\'localhost\' RANDOM PASSWORD (จดทันที!) → GRANT ALL ON board.*"',
+        anatomy: [
+          ['CREATE DATABASE board', 'CHARACTER SET utf8mb4', 't-blue'],
+          ['CREATE USER \'board\'@\'localhost\'', 'IDENTIFIED BY RANDOM PASSWORD', 't-amber'],
+          ['GRANT ALL PRIVILEGES', 'ON board.* TO \'board\'@\'localhost\'', 't-green'],
+        ],
+        bullets: [
+          ['จดรหัสผ่านทันที!', 'RANDOM PASSWORD โชว์แค่ครั้งเดียวใน terminal ห้ามปิดก่อนจด!'],
+          ['เช็กเพื่อตอบ M1', 'ล็อกอินด้วย mysql -u board -p แล้วรัน SHOW DATABASES; (จะเห็นแค่ 3 DB ไม่เห็น mysql!)'],
+        ],
+        cmd: `sudo mysql -e "CREATE DATABASE board CHARACTER SET utf8mb4;"
+sudo mysql -e "CREATE USER 'board'@'localhost' IDENTIFIED BY RANDOM PASSWORD;"
+# ⚠️ หยุด! จดรหัสผ่าน 20 ตัวที่โชว์ออกมาทันที (มันโชว์ครั้งเดียว!)
+sudo mysql -e "GRANT ALL PRIVILEGES ON board.* TO 'board'@'localhost';"`,
+        verifyCmd: `sudo mysql -e "SHOW GRANTS FOR 'board'@'localhost';"
+# ล็อกอินเป็น board จริงๆ (ใส่รหัสที่จดไว้) เพื่อเช็ก + หาคำตอบ M1:
+mysql -u board -p -e "SHOW DATABASES;"`,
+        verifyGood: `SHOW DATABASES เห็น 3 ชื่อ: information_schema, performance_schema, board (จดไปตอบ M1!)`,
+        verifyBad: `เห็น database 'mysql' → เผลอให้สิทธิ์ *.*! หรือ Access denied → จดรหัสผิด`,
+        promptEn: 'A database called `board`, holding the character set that can store any character, and a user `\'board\'@\'localhost\'` that owns nothing else. Let the server generate the password rather than inventing one. Grant that user rights on `board` and on no other database.',
+        promptTh: 'แปล: สร้างฐานข้อมูลชื่อ board ใช้ utf8mb4, สร้าง user \'board\'@\'localhost\' โดยให้ MySQL สุ่มรหัสผ่านเอง (RANDOM PASSWORD) และให้สิทธิ์เฉพาะบนฐานข้อมูล board เท่านั้น',
+        manTip: 'ถ้าลืมจดรหัส ให้สุ่มใหม่ด้วย <code>sudo mysql -e "ALTER USER \'board\'@\'localhost\' IDENTIFIED BY RANDOM PASSWORD;"</code>',
+        pitfalls: ['ห้ามใส่รหัสผ่านใน <code>answers.yaml</code> เด็ดขาด! เก็บไว้เฉพาะใน <code>.env</code>'],
+      },
+      {
+        id: 'm4-c',
+        section: 'C. The application (Node.js v24 + npm ci + .env + Prisma)',
+        num: '4.3',
+        title: 'ลง Node.js v24 → npm ci → สร้าง .env (600 + encode รหัส!) → prisma migrate deploy + generate',
+        tldr: 'สูตรจำ: "NodeSource node_24.x → npm ci → chmod 600 .env → URL-encode รหัส 1 ครั้ง → prisma migrate deploy + prisma generate → เช็กตาราง (M2)"',
+        anatomy: [
+          ['npm ci', 'ยึดตาม package-lock.json', 't-blue'],
+          ['chmod 600 .env', 'เจ้าของอ่านคนเดียว', 't-red'],
+          ['urllib.parse.quote', 'encode รหัส DB 1 ครั้ง', 't-amber'],
+          ['migrate deploy + generate', 'สร้างตาราง + สร้าง Client', 't-green'],
+        ],
+        bullets: [
+          ['ทำไมต้อง Node v24?', 'Ubuntu repo มีแค่ v18 (เก่าเกิน!) โจทย์ต้องการ v22+ → ลง v24 (node_24.x) ไปเลย'],
+          ['ค่าใน .env (Mock 4)', 'STUDENT_ID=<11 หลัก>, PORT=3400, HOST=0.0.0.0, DATABASE_URL="mysql://board:<ENCODED>@127.0.0.1:3306/board"'],
+          ['หาคำตอบ M2', 'หลัง migrate deploy ลอง SHOW TABLES; ใน DB board จะเห็นตารางที่ 2 ชื่อ _prisma_migrations!'],
+        ],
+        cmd: `# 1. เพิ่ม NodeSource v24 repo + ติดตั้ง nodejs
+curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
+sudo chmod 644 /usr/share/keyrings/nodesource.gpg
+echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
+sudo apt update && sudo apt install -y nodejs
+
+# 2. ลง dependencies ด้วย npm ci (ห้าม npm install!)
+cd /srv/board/backend
+npm ci
+
+# 3. สร้าง .env และล็อกสิทธิ์ 600 ทันทีก่อนกรอกรหัส!
+cp .env.example .env && chmod 600 .env
+
+# 4. URL-encode รหัสผ่าน MySQL (ทำ 1 ครั้งเท่านั้น!)
+python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' 'วางรหัสผ่านดิบตรงนี้'
+
+# 5. แก้ .env ใส่ DATABASE_URL (รหัสที่ encode แล้ว), STUDENT_ID, PORT=3400, HOST=0.0.0.0
+nano .env
+
+# 6. รัน migration ลง DB + สร้าง Prisma Client (2 คำสั่ง!)
+npx prisma migrate deploy
+npx prisma generate`,
+        verifyCmd: `node -v && ls -l /srv/board/backend/.env
+mysql -u board -p board -e "SHOW TABLES;"`,
+        verifyGood: `v24.x.x · .env เป็น -rw------- sysadmin · SHOW TABLES เห็นตารางแอป + _prisma_migrations (คำตอบ M2!)`,
+        verifyBad: `P1012/P1013 → ลืม encode รหัส! | P3014 → เผลอรัน migrate dev แทน migrate deploy!`,
+        promptEn: 'Node.js 22 or newer is installed. Dependencies installed from recorded versions (`npm ci`). `/srv/board/backend/.env` belongs to you, nobody else can read it (600), names your 11-digit student ID, port `3400`, `HOST=0.0.0.0`, and `board` DB. Apply migration and generate Prisma client.',
+        promptTh: 'แปล: ลง Node.js v22+ (ลง v24 ไปเลย), ลงแพ็กเกจด้วย npm ci, สร้าง .env สิทธิ์ 600 ใส่รหัส 11 หลัก / PORT=3400 / HOST=0.0.0.0 / DATABASE_URL ของ DB board (ต้อง URL-encode รหัสผ่าน!), แล้วรัน prisma migrate deploy + prisma generate',
+        manTip: 'เช็กชื่อไฟล์ entry point ใน <code>/srv/board/backend</code> ด้วย <code>ls -la</code> และ <code>cat package.json</code> ก่อนไปทำ Part D!',
+        pitfalls: [
+          'ลืม URL-encode รหัสผ่าน หรือเผลอ encode ซ้ำ 2 รอบ',
+          'ใช้ <code>npm install</code> แทน <code>npm ci</code> (FAIL เงื่อนไข recorded versions!)',
+        ],
+      },
+      {
+        id: 'm4-d',
+        section: 'D. The service (board-api.service) & ทดสอบ API',
+        num: '4.4',
+        title: 'เขียน board-api.service → daemon-reload → จด M3 → enable --now → โพสต์ Notice 1 อัน',
+        tldr: 'สูตรจำ: "เขียน .service (User=sysadmin) → daemon-reload → จด is-enabled (M3=disabled!) → enable --now → ลองรัน node ซ้อนเพื่อจด M4 (EADDRINUSE!) → POST notice + DELETE ซ้ำ 2 ครั้งจด M5!"',
+        bullets: [
+          ['จด M3 ก่อน enable!', 'หลัง daemon-reload ก่อน enable ให้รัน systemctl is-enabled board-api (ได้ disabled)'],
+          ['จด M4 (รันซ้อน)', 'พอ service รันอยู่ ลองพิมพ์ node server.js (หรือชื่อไฟล์จริง) จะพังด้วยโค้ด EADDRINUSE'],
+          ['ต้องมี Notice ใน DB!', 'โจทย์สั่งให้เพิ่ม notice ผ่าน API โดย author = รหัสนักศึกษา 11 หลักของคุณ (ห้ามลบอันนี้ทิ้ง!)'],
+        ],
+        cmd: `# เช็กชื่อไฟล์เริ่มต้นก่อน (เช่น server.js หรือ src/index.js):
+ls -la /srv/board/backend && cat /srv/board/backend/package.json
+
+sudo nano /etc/systemd/system/board-api.service
+# เนื้อหา (แก้ชื่อไฟล์ให้ตรงกับ package.json):
+# [Unit]
+# Description=INT134 Board API
+# After=network-online.target mysql.service
+#
+# [Service]
+# User=sysadmin
+# WorkingDirectory=/srv/board/backend
+# EnvironmentFile=/srv/board/backend/.env
+# ExecStart=/usr/bin/node /srv/board/backend/server.js
+# Restart=always
+# RestartSec=5
+#
+# [Install]
+# WantedBy=multi-user.target
+
+sudo systemctl daemon-reload
+systemctl is-enabled board-api      # ⚠️ จดคำตอบ M3 (disabled!)
+sudo systemctl enable --now board-api
+
+# ทดสอบ API + โพสต์ notice ของคุณเข้า DB (author = รหัส 11 หลัก!):
+curl -s http://127.0.0.1:3400/api/health
+curl -s -X POST -H 'Content-Type: application/json' \\
+  -d '{"title":"Exam Ready","body":"Hello INT134","author":"ใส่รหัส11หลักของคุณ"}' \\
+  http://127.0.0.1:3400/api/notices
+
+# หาคำตอบ M4 (รันซ้อนขณะ service ทำงาน → ดู error code ตัวพิมพ์ใหญ่ เช่น EADDRINUSE):
+cd /srv/board/backend && node server.js
+
+# หาคำตอบ M5 (สร้างตัวทดลอง 1 อัน แล้วสั่ง DELETE id นั้น 2 รอบติดกัน ดูเลข HTTP status 2 ตัว!):
+# curl -i -X DELETE http://127.0.0.1:3400/api/notices/<id_ตัวทดลอง> | head -n 1`,
+        verifyCmd: `systemctl is-enabled board-api && systemctl is-active board-api
+ss -tln | grep 3400
+curl -s http://127.0.0.1:3400/api/notices`,
+        verifyGood: `enabled / active · 0.0.0.0:3400 · /api/notices คืน JSON ที่มี notice ของรหัสนักศึกษาคุณอยู่!`,
+        verifyBad: `Active: activating / failed → ดู error จริงด้วย journalctl -u board-api -n 30 --no-pager`,
+        promptEn: '`/etc/systemd/system/board-api.service` runs your app as you (not root), restarts on death, enabled & active. Listening on `3400`, API answers, and a notice with your 11-digit student number as author is added via the API.',
+        promptTh: 'แปล: เขียนไฟล์ board-api.service รันในนาม sysadmin, ตายแล้วปลุกเอง, เปิดทั้ง enabled และ active, ฟังพอร์ต 3400, ตอบ health/notices ได้ และต้องโพสต์ notice 1 อันที่ author เป็นรหัส 11 หลักผ่าน API',
+        manTip: 'เช็กชื่อ field JSON ที่ API รับได้โดยดูโค้ดใน <code>/srv/board/backend</code> (เช่น <code>grep -n notices /srv/board/backend/*.js</code>)',
+        pitfalls: [
+          'ตอนทดลอง DELETE 2 รอบเพื่อตอบ M5 <strong>อย่าลบ notice ตัวจริงที่มีรหัสนักศึกษาของคุณทิ้ง!</strong> ให้สร้างอีกอันแยกไว้ทดลองลบ (หรือโพสต์ใหม่ทีหลัง)',
+        ],
+      },
+      {
+        id: 'm4-e',
+        section: 'E. Reachable from outside (UFW 3400 + รักษาพอร์ต 80)',
+        num: '4.5',
+        title: 'เปิดพอร์ต 3400 ใน UFW (ยังคงพอร์ต 80 และ 22 ไว้) แล้ว exit ออกไปเทสต์พอร์ต 13400 & 10080',
+        tldr: 'สูตรจำ: "sudo ufw allow 3400/tcp → exit ออกมา VM หลัก → เช็กทั้ง 13400 (API) และ 10080 (เว็บ)"',
+        bullets: [
+          ['ห้ามทำพอร์ต 80 พัง!', 'โจทย์ตรวจว่าเว็บจาก Class 3 บนพอร์ต 80 (10080) ยังต้องตอบได้เหมือนเดิม'],
+          ['เทสต์จาก VM นอกเครื่องซ้อม', 'exit ออกมาก่อนแล้วค่อย curl http://127.0.0.1:13400/api/health'],
+        ],
+        cmd: `sudo ufw allow 3400/tcp
+sudo ufw status verbose
+
+# พิมพ์ exit ออกมาบน VM หลัก แล้วเช็กทั้ง 2 พอร์ต + รันตัวตรวจ:
+exit
+curl -s http://127.0.0.1:13400/api/health
+curl -I http://127.0.0.1:10080/
+int134 check lab04mock`,
+        verifyCmd: `curl -s http://127.0.0.1:13400/api/health
+curl -I http://127.0.0.1:10080/`,
+        verifyGood: `13400 ตอบ JSON ok:true และ 10080 ตอบ HTTP/1.1 200 OK`,
+        verifyBad: `13400 ค้าง (ลืม ufw allow 3400/tcp) หรือ Connection refused (HOST ใน .env ยังเป็น 127.0.0.1 แทน 0.0.0.0)`,
+        promptEn: 'The firewall lets `3400` through, and the API answers from outside (`http://127.0.0.1:13400/`). The site from class 3 still answers on port 80.',
+        promptTh: 'แปล: เปิด UFW ให้พอร์ต 3400 ผ่านเพื่อให้ภายนอกเข้าถึง API ได้ที่พอร์ต 13400 และหน้าเว็บพอร์ต 80 (10080) ยังต้องเข้าได้ตามเดิม',
+        manTip: 'ถ้า curl 13400 ขึ้น Connection refused ให้เช็ก <code>ss -tln | grep 3400</code> ว่าฟังที่ <code>0.0.0.0:3400</code> หรือยัง (Mock 4 ต้องใช้ <code>HOST=0.0.0.0</code> ก่อน ส่วน Mock 5 ค่อยเปลี่ยนกลับเป็น <code>127.0.0.1</code>!)',
+        pitfalls: ['ลืมเปลี่ยน <code>HOST=0.0.0.0</code> ใน <code>.env</code> ของ Mock 4 (ค่าเดิมในตัวอย่างคือ <code>127.0.0.1</code> ทำให้ข้างนอกเข้าพอร์ต 13400 ไม่ได้!)'],
+      },
+    ],
+    questions: [
+      { key: 'M1', en: 'ล็อกอินเป็น user board แล้ว SHOW DATABASES เห็น DB อะไรบ้าง (1 ชื่อต่อบรรทัด)', how: '<code>mysql -u board -p -e "SHOW DATABASES;"</code>', expected: '<code>information_schema</code><br><code>performance_schema</code><br><code>board</code>' },
+      { key: 'M2', en: 'หลัง migrate มี 2 ตาราง ตารางที่สองชื่ออะไร?', how: '<code>mysql -u board -p board -e "SHOW TABLES;"</code>', expected: '<code>_prisma_migrations</code>' },
+      { key: 'M3', en: 'หลัง daemon-reload ก่อน enable ค่า systemctl is-enabled board-api พิมพ์อะไร?', how: 'รันก่อนสั่ง <code>enable</code>', expected: '<code>disabled</code>' },
+      { key: 'M4', en: 'ขณะ service รันอยู่ ลองรันแอปซ้อนด้วยมือ Node พิมพ์ error code อะไร?', how: '<code>node server.js</code> ขณะ service รันอยู่', expected: '<code>EADDRINUSE</code>' },
+      { key: 'M5', en: 'ลบ notice เดิมซ้ำ 2 ครั้งผ่าน API ได้ status code 2 ตัวเรียงตามลำดับคืออะไร?', how: '<code>curl -i -X DELETE http://127.0.0.1:3400/api/notices/&lt;id&gt;</code> 2 รอบ', expected: 'เช่น <code>204 404</code> หรือ <code>200 404</code> (ดูจากจอจริง!)' },
+    ],
+  },
+
+  {
+    id: 'mock5',
+    navTitle: '📕 Mock Lab 5',
+    navDesc: 'Reverse Proxy · ปิด 3400 · HTTPS/TLS (443) + M1–M5',
+    heading: 'Mock Lab 5 — Reverse Proxy, Integration and TLS',
+    subtitle: '9 Outcomes + M1–M5 · พอร์ต: 80→10080 · 443→10443 · ปิด 3400 (13400)!',
+    intro: 'เตรียมไฟล์ก่อนเข้าเครื่องซ้อม (บน VM ปกติ): mkdir -p ~/int134/lab05mock && cp /home/public/labs/lab05mock/answers.yaml ~/int134/lab05mock/ แล้วแก้ใส่รหัส+ชื่อ จากนั้น int134 practice reset lab05mock && int134 practice lab05mock (เครื่องนี้มีทั้งเว็บพอร์ต 80 + API พอร์ต 3400 + MySQL ทำงานอยู่แล้ว งานเราคือเอา Nginx มาบังหน้า API → ปิดประตู 3400 → ใส่ HTTPS 443!)',
+    steps: [
+      {
+        id: 'm5-a',
+        section: 'A. The proxy (จด M1 ก่อน → ใส่ location /api/ + 4 headers → จด M2)',
+        num: '5.1',
+        title: 'จด M1 ก่อนทำ! → เพิ่ม location /api/ พร้อม 4 proxy headers ใน board.conf → reload → จด M2',
+        tldr: 'สูตรจำ: "ยิง /api/health พอร์ต 80 จด M1 (404) ก่อน! → ใส่ location /api/ { proxy_pass 127.0.0.1:3400 + 4 proxy_set_header } → reload → ยิง /api/notices ดู log API จด M2!"',
+        anatomy: [
+          ['Host $host', 'ชื่อโดเมนเดิม', 't-blue'],
+          ['X-Real-IP $remote_addr', 'IP จริงลูกค้า', 't-green'],
+          ['X-Forwarded-For $proxy_add_x_forwarded_for', 'สายส่งต่อ IP', 't-cyan'],
+          ['X-Forwarded-Proto $scheme', 'http หรือ https', 't-purple'],
+        ],
+        bullets: [
+          ['⚠️ ทำก่อนแก้ nginx!', 'รัน curl -i http://localhost/api/health ก่อนเขียน proxy เพื่อจดเลข status (404) ตอบ M1!'],
+          ['4 Headers ต้องอยู่ใน location /api/', 'ห้ามไปวางนอก block เพราะ nginx จะไม่ส่งให้ proxy!'],
+          ['ห้ามใส่ / ท้าย 3400', 'proxy_pass http://127.0.0.1:3400; (ไม่มี / ท้าย → ส่ง /api/notices ไปให้ API เต็มๆ)'],
+        ],
+        cmd: `# ⚠️ 1. เช็กก่อนเขียน proxy เพื่อจดคำตอบ M1 (ได้ 404)!
+curl -i http://localhost/api/health | head -n 1
+
+# 2. ดูไฟล์ config ที่มีอยู่แล้วใน /etc/nginx/conf.d/ แล้วเพิ่ม location /api/ เข้าไป:
+ls /etc/nginx/conf.d/
+sudo nano /etc/nginx/conf.d/board.conf
+# เพิ่มเข้าไปใน server { ... }:
+#     location /api/ {
+#         proxy_pass http://127.0.0.1:3400;
+#         proxy_http_version 1.1;
+#         proxy_set_header Host              $host;
+#         proxy_set_header X-Real-IP         $remote_addr;
+#         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+#         proxy_set_header X-Forwarded-Proto $scheme;
+#     }
+
+sudo nginx -t && sudo systemctl reload nginx
+
+# 3. ทดสอบผ่านพอร์ต 80 แล้วอ่าน log ของ API เพื่อจดคำตอบ M2 (method และ path เช่น GET /api/notices):
+curl -s http://localhost/api/health
+curl -s http://localhost/api/notices
+journalctl -u board-api -n 5 --no-pager`,
+        verifyCmd: `curl -s http://localhost/api/health
+curl -s http://localhost/api/notices | head -c 120
+systemctl is-enabled board-api && systemctl is-active board-api`,
+        verifyGood: `/api/health และ /api/notices ตอบ JSON 200 OK ผ่านพอร์ต 80 · board-api ยัง enabled/active`,
+        verifyBad: `404 จาก /api/health หลัง reload → เผลอใส่ / ท้าย http://127.0.0.1:3400/;!`,
+        promptEn: 'A `location /api/` passes requests to the API on this machine with 4 headers inside the proxy location (Host, X-Real-IP, X-Forwarded-For, X-Forwarded-Proto). `/api/health` and `/api/notices` answer on port 80 while `board-api` stays enabled and running.',
+        promptTh: 'แปล: เพิ่ม location /api/ ส่งต่อคำขอไปที่ API (127.0.0.1:3400) พร้อมใส่ 4 proxy_set_header ไว้ข้างใน block เดียวกัน เพื่อให้ /api/health และ /api/notices ตอบได้ผ่านพอร์ต 80 โดย board-api ยัง enabled และ active',
+        manTip: 'จดบรรทัดใน <code>journalctl -u board-api -n 5</code> ที่แสดง method + path (เช่น <code>GET /api/notices</code>) ไว้ตอบ <strong>M2</strong> ทันที!',
+        pitfalls: [
+          'ลืมยิง <code>/api/health</code> ก่อนทำ proxy ทำให้ตอบ <code>M1</code> ไม่ได้ (ต้องตอบเลข status ที่ได้ตอนยังไม่มี proxy = <code>404</code>)',
+          'ใส่ <code>/</code> ท้าย <code>proxy_pass http://127.0.0.1:3400/;</code> ทำให้ nginx ตัด <code>/api/</code> ทิ้งแล้ว API ตอบ 404',
+        ],
+      },
+      {
+        id: 'm5-b',
+        section: 'B. The page and its origin (/var/www/board/config.js)',
+        num: '5.2',
+        title: 'แก้ /var/www/board/config.js ให้เรียก API ผ่าน path เดียวกัน (/api) ไม่ใช่ URL แยกพอร์ต',
+        tldr: 'สูตรจำ: "แก้ URL ใน config.js จาก http://...:3400/api/... ให้เหลือแค่ path ขึ้นต้นด้วย /api/... (same-origin ไม่ติด CORS!)"',
+        bullets: [
+          ['ดูไฟล์ก่อนแก้เสมอ', 'cat /var/www/board/config.js และ config.example.js เพื่อดูชื่อ key ที่แท้จริง'],
+          ['Same-origin', 'เปลี่ยนจาก http://...:3400/api... ให้เป็นแค่ path เช่น "/api" หรือ "/api/notices" (ไม่มี http:// และไม่มีพอร์ต!)'],
+        ],
+        cmd: `cat /var/www/board/config.js
+cat /var/www/board/config.example.js
+sudo nano /var/www/board/config.js
+# แก้ค่า URL ของ API ให้เป็น path บนเซิร์ฟเวอร์นี้ เช่น "/api" (หรือ "/api/notices" ตามที่ config.js เดิมใช้)`,
+        verifyCmd: `cat /var/www/board/config.js`,
+        verifyGood: `URL ของ API ขึ้นต้นด้วย /api... ไม่มี http:// และไม่มี :3400 หรือ :13400 หลงเหลืออยู่`,
+        verifyBad: `ยังมี http://... หรือ :3400 อยู่ใน config.js`,
+        promptEn: 'The page asks its own origin for data. Its configuration must name the API by a path on this server, not by an address of its own.',
+        promptTh: 'แปล: แก้ /var/www/board/config.js ให้หน้าเว็บเรียก API ด้วย path บน origin เดียวกัน (เช่น /api/...) ห้ามใส่ http://... หรือเลขพอร์ตแยก',
+        manTip: 'เช็กสิทธิ์ไฟล์หลังแก้ให้ยังอ่านได้ (<code>644</code>) และไม่ group-writable!',
+        pitfalls: ['แก้ผิดไฟล์ไปแก้ใน <code>/srv/board/frontend/</code> แต่ลืมแก้ใน <code>/var/www/board/config.js</code>'],
+      },
+      {
+        id: 'm5-c',
+        section: 'C. Closing the door (ล็อก API ไว้ 127.0.0.1 + ปิดพอร์ต 3400 ใน UFW)',
+        num: '5.3',
+        title: 'เปลี่ยน HOST=127.0.0.1 ใน .env → restart board-api → ลบกฎ 3400/tcp ออกจาก UFW',
+        tldr: 'สูตรจำ: "HOST=127.0.0.1 → restart board-api → sudo ufw delete allow 3400/tcp → เช็ก ss -tln + ufw status"',
+        bullets: [
+          ['ปิด 2 ชั้น!', 'ชั้นที่ 1: ตัวแอปฟังแค่ 127.0.0.1:3400 · ชั้นที่ 2: ลบกฎ 3400/tcp ออกจาก UFW'],
+          ['อย่าลืม restart!', 'แก้ .env แล้วต้อง sudo systemctl restart board-api ไม่งั้นยังฟัง 0.0.0.0 อยู่!'],
+        ],
+        cmd: `nano /srv/board/backend/.env     # แก้ HOST=127.0.0.1
+sudo systemctl restart board-api
+sudo ufw delete allow 3400/tcp`,
+        verifyCmd: `ss -tln | grep 3400
+sudo ufw status verbose
+curl -s http://localhost/api/health`,
+        verifyGood: `ss -tln แสดง 127.0.0.1:3400 (ไม่ใช่ 0.0.0.0:3400!) · UFW ไม่มี 3400/tcp · localhost/api/health ยังตอบ 200 OK!`,
+        verifyBad: `ยังเห็น 0.0.0.0:3400 (ลืม restart board-api!) หรือยังมี 3400/tcp ใน ufw status`,
+        promptEn: 'The API listens on this machine only. The firewall no longer opens the API\'s port, and nothing answers on it from outside.',
+        promptTh: 'แปล: ทำให้ API ฟังแค่ 127.0.0.1 เท่านั้น และปิดพอร์ต 3400 ใน UFW เพื่อให้คนข้างนอกเข้า API ได้ผ่าน Nginx ช่องทางเดียวเท่านั้น',
+        manTip: 'หลังทำเสร็จและ <code>exit</code> ออกไปบน VM หลัก ให้รัน <code>curl --connect-timeout 5 http://127.0.0.1:13400/api/health</code> แล้วจดบรรทัด error ที่ curl พิมพ์ไว้ตอบ <strong>M5</strong>!',
+        pitfalls: ['ลืม <code>sudo systemctl restart board-api</code> หลังแก้ <code>HOST=127.0.0.1</code>'],
+      },
+      {
+        id: 'm5-d',
+        section: 'D & E. TLS (HTTPS 443 + Redirect HTTP 80 → HTTPS + เปิด UFW 443)',
+        num: '5.4',
+        title: 'สร้าง Self-Signed Cert (key 600) → จด M3 → ตั้ง Nginx 443 ssl + Redirect 80→HTTPS (308) → เปิด UFW 443',
+        tldr: 'สูตรจำ: "openssl สร้าง .key/.crt → chmod 600 .key → จด SHA-256 (M3!) → ย้ายเว็บ+proxy ไป listen 443 ssl → พอร์ต 80 ใส่ return 308 https://$host$request_uri; (M4=308!) → ufw allow 443/tcp"',
+        anatomy: [
+          ['chmod 600 board.key', 'Private key ห้ามคนอื่นอ่าน!', 't-red'],
+          ['listen 443 ssl default_server;', 'รับ HTTPS + ssl_certificate/key', 't-green'],
+          ['return 308 https://$host$request_uri;', 'ส่ง HTTP 80 → HTTPS (คง POST!)', 't-amber'],
+          ['ufw allow 443/tcp', 'เปิดพอร์ต HTTPS', 't-cyan'],
+        ],
+        bullets: [
+          ['ทำไมต้อง 308 (ไม่ใช่ 301)?', '308 Permanent Redirect รักษา HTTP method (POST/DELETE ไม่เพี้ยนเป็น GET!) และจด 308 ไว้ตอบ M4!'],
+          ['สิทธิ์ของ key สำคัญมาก!', 'board.key ต้อง chmod 600 (root อ่านคนเดียว) ส่วน board.crt เป็น 644'],
+          ['ทดสอบจาก VM ข้างนอก', 'ใช้ curl -sk https://127.0.0.1:10443/ (-k = ยอมรับ self-signed cert) และจด error ของ 13400 ตอบ M5!'],
+        ],
+        cmd: `# 1. สร้าง Self-Signed Certificate (มีให้ใน Reference ท้ายข้อสอบ!)
+sudo openssl req -x509 -newkey rsa:2048 -nodes -days 365 \\
+  -keyout /etc/ssl/private/board.key \\
+  -out    /etc/ssl/certs/board.crt \\
+  -subj   "/CN=board.int134.local"
+
+sudo chmod 600 /etc/ssl/private/board.key
+sudo chmod 644 /etc/ssl/certs/board.crt
+
+# ⚠️ จด SHA-256 fingerprint (32 คู่ hex หลังเครื่องหมาย =) ไว้ตอบ M3!
+openssl x509 -in /etc/ssl/certs/board.crt -noout -fingerprint -sha256
+
+# 2. แก้ /etc/nginx/conf.d/board.conf ให้มี 2 server block (พอร์ต 80 redirect + พอร์ต 443 ssl เสิร์ฟเว็บ+proxy):
+sudo nano /etc/nginx/conf.d/board.conf
+# server {
+#     listen 80 default_server;
+#     server_name board.int134.local practice lvmXXXXX lvmXXXXX.sit.kmutt.ac.th;
+#     return 308 https://$host$request_uri;
+# }
+#
+# server {
+#     listen 443 ssl default_server;
+#     server_name board.int134.local practice lvmXXXXX lvmXXXXX.sit.kmutt.ac.th;
+#
+#     ssl_certificate     /etc/ssl/certs/board.crt;
+#     ssl_certificate_key /etc/ssl/private/board.key;
+#
+#     root /var/www/board;
+#     index index.html;
+#
+#     access_log /var/log/nginx/board.access.log;
+#     error_log  /var/log/nginx/board.error.log;
+#
+#     location /api/ {
+#         proxy_pass http://127.0.0.1:3400;
+#         proxy_http_version 1.1;
+#         proxy_set_header Host              $host;
+#         proxy_set_header X-Real-IP         $remote_addr;
+#         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+#         proxy_set_header X-Forwarded-Proto $scheme;
+#     }
+# }
+
+# 3. เปิดพอร์ต 443 ใน UFW แล้วเช็ก + reload nginx
+sudo ufw allow 443/tcp
+sudo nginx -t && sudo systemctl reload nginx
+
+# 4. เช็ก M4 (ดูเลข status ของพอร์ต 80 เช่น 308):
+curl -I http://localhost/ | head -n 1
+
+# 5. exit ออกไปบน VM หลัก เพื่อเทสต์ HTTPS 10443 + หาคำตอบ M5 (พอร์ต 13400 ที่ปิดไปแล้ว!):
+exit
+curl -skI https://127.0.0.1:10443/ | head -n 1
+curl -sk  https://127.0.0.1:10443/api/health
+curl --connect-timeout 5 http://127.0.0.1:13400/api/health   # ⚠️ จดบรรทัดที่ curl พิมพ์ไว้ตอบ M5!`,
+        verifyCmd: `# ข้างใน practice:
+ls -l /etc/ssl/private/board.key && sudo ufw status verbose
+# ข้างนอก (หลัง exit):
+curl -skI https://127.0.0.1:10443/
+curl -sk https://127.0.0.1:10443/api/health`,
+        verifyGood: `board.key เป็น -rw------- (600) · UFW เปิด 22, 80, 443 (ไม่มี 3400!) · 10443 ตอบ 200 OK ทั้งหน้าเว็บและ /api/health · 80 ตอบ 308 → https://`,
+        verifyBad: `10443 ค้าง → ลืม ufw allow 443/tcp! | 80 ตอบ 200 แทน 308 → ลืมใส่ return 308 ใน block พอร์ต 80!`,
+        promptEn: 'A certificate and key (mode 600) are configured, site answers over https, firewall allows https, plain http redirects to https, and both site & API answer over https from outside (`10443`).',
+        promptTh: 'แปล: สร้างใบรับรอง TLS (key สิทธิ์ 600), ตั้ง Nginx พอร์ต 443 ssl, เปิด UFW พอร์ต 443, ส่งต่อ HTTP พอร์ต 80 ไป HTTPS (308), และเข้าทั้งหน้าเว็บและ /api/ ผ่าน https พอร์ต 10443 จากภายนอกได้',
+        manTip: 'ถ้าตอนทดสอบบนเบราว์เซอร์หรือ curl เจอเตือนใบรับรอง self-signed ให้ใช้ <code>curl -k</code> (ไม่ตรวจสอบ CA)',
+        pitfalls: [
+          'ลืม <code>sudo chmod 600 /etc/ssl/private/board.key</code> → FAIL ข้อ "the key is readable by nobody else"',
+          'ลืม <code>sudo ufw allow 443/tcp</code> → เทสต์ในเครื่องได้แต่ข้างนอก (<code>10443</code>) ค้าง!',
+          'ลืมใส่ <code>location /api/</code> ใน block พอร์ต 443 (ย้ายไปแต่หน้าเว็บ ลืมย้าย proxy!)',
+        ],
+      },
+    ],
+    questions: [
+      { key: 'M1', en: 'ก่อนเขียน proxy ยิงพอร์ต 80 ไปที่ /api/health ได้เลข status อะไร?', how: '<code>curl -i http://localhost/api/health</code> ก่อนทำ proxy', expected: '<code>404</code>' },
+      { key: 'M2', en: 'หลัง proxy ทำงาน ยิง /api/notices ผ่าน proxy แล้ว API บันทึกอะไรใน log?', how: '<code>journalctl -u board-api -n 5</code> (method และ path)', expected: '<code>GET /api/notices</code> (ดูจาก log จริง!)' },
+      { key: 'M3', en: 'SHA-256 fingerprint ของ certificate (32 คู่ hex)', how: '<code>openssl x509 -in /etc/ssl/certs/board.crt -noout -fingerprint -sha256</code>', expected: 'ชุด <code>AA:BB:CC:...</code> (เฉพาะค่าหลัง <code>=</code>)' },
+      { key: 'M4', en: 'หลังทำ HTTP→HTTPS redirect พอร์ต 80 ตอบด้วย status code เลขอะไร?', how: '<code>curl -I http://localhost/</code>', expected: '<code>308</code> (หรือ <code>301</code> ตามที่คุณตั้ง)' },
+      { key: 'M5', en: 'จาก VM นอกเครื่องซ้อม ยิงพอร์ต 13400 หลังปิดแล้ว curl พิมพ์บรรทัดว่าอะไร?', how: '<code>curl --connect-timeout 5 http://127.0.0.1:13400/api/health</code> (บน VM หลัก)', expected: 'ก๊อปบรรทัด <code>curl: (...) ...</code> ที่ขึ้นจริงมาวาง!' },
+    ],
+  },
+
+  {
     id: 'mock2',
     navTitle: '📙 Mock Lab 2 (อ่านแค่ Systemd)',
     navDesc: 'อ.แจ้งว่าข้ามได้ · จำแค่โครงสร้าง .service ไปใช้ Part D',
